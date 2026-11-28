@@ -35,6 +35,7 @@ export default function JoinWithCode() {
           )
         }
         placeholder="A1B2C3"
+        voice={false}
         autoCapitalize="characters"
         autoCorrect={false}
         autoFocus

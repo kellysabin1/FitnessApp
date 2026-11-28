@@ -9,6 +9,8 @@ import { displayWeight, inputToKg, kgToInput, Units, weightLabel } from '@/src/u
 import { afterWorkoutSaved } from '@/src/social/after';
 import { SetEntry, useStore, WorkoutExercise } from '@/src/store';
 import { colors, fonts, radius, space } from '@/src/theme';
+import { Dictate } from '@/src/components/VoiceButton';
+import { appendDictation } from '@/src/voice';
 
 export default function WorkoutScreen() {
   const { id, logged } = useLocalSearchParams<{ id: string; logged?: string }>();
@@ -87,12 +89,19 @@ export default function WorkoutScreen() {
             />
           </Card>
         ) : null}
-        <TextInput
-          value={w.title}
-          onChangeText={(title) => update(w.id, (cur) => ({ ...cur, title }))}
-          style={styles.title}
-          placeholderTextColor={colors.textFaint}
-        />
+        <Row gap={2}>
+          <TextInput
+            value={w.title}
+            onChangeText={(title) => update(w.id, (cur) => ({ ...cur, title }))}
+            style={[styles.title, { flex: 1 }]}
+            placeholderTextColor={colors.textFaint}
+            accessibilityLabel="Workout name"
+          />
+          <Dictate
+            onText={(spoken) => update(w.id, (cur) => ({ ...cur, title: spoken.trim().replace(/^./, (c) => c.toUpperCase()) }))}
+            label="the workout name"
+          />
+        </Row>
 
         {w.exercises.some((e) => e.category !== 'cardio') && !w.exercises.some((e) => e.sets.some((x) => x.warmup)) ? (
           <Body muted style={{ fontSize: 12, marginTop: space(3) }}>
@@ -121,14 +130,23 @@ export default function WorkoutScreen() {
           onPress={() => router.push({ pathname: '/exercise-picker', params: { workoutId: w.id } })}
         />
 
-        <TextInput
-          value={w.notes ?? ''}
-          onChangeText={(notes) => update(w.id, (cur) => ({ ...cur, notes }))}
-          placeholder="Notes — how did it feel?"
-          placeholderTextColor={colors.textFaint}
-          multiline
-          style={styles.notes}
-        />
+        <View>
+          <TextInput
+            value={w.notes ?? ''}
+            onChangeText={(notes) => update(w.id, (cur) => ({ ...cur, notes }))}
+            placeholder="Notes — how did it feel?"
+            placeholderTextColor={colors.textFaint}
+            multiline
+            style={[styles.notes, { paddingRight: space(12) }]}
+            accessibilityLabel="Workout notes"
+          />
+          <View style={{ position: 'absolute', right: space(2), bottom: space(2) }}>
+            <Dictate
+              onText={(spoken) => update(w.id, (cur) => ({ ...cur, notes: appendDictation(cur.notes ?? '', spoken) }))}
+              label="notes"
+            />
+          </View>
+        </View>
 
         {isDone ? (
           <Button

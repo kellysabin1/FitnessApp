@@ -121,6 +121,7 @@ export default function YourData() {
             />
             <Field
               label="Type DELETE to confirm"
+              voice={false}
               value={confirmText}
               onChangeText={setConfirmText}
               autoCapitalize="characters"

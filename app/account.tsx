@@ -159,7 +159,15 @@ export function PickUsername({ suggested, onDone, padTop = false }: { suggested:
       <Eyebrow>One last thing</Eyebrow>
       <H2>Pick your @username</H2>
       <Body muted>Friends find you by this. Lowercase letters, numbers and _ only.</Body>
-      <Field label="Username" value={username} onChangeText={setUsername} placeholder="kelly" autoCapitalize="none" autoCorrect={false} />
+      <Field
+        label="Username"
+        value={username}
+        onChangeText={setUsername}
+        placeholder="kelly"
+        autoCapitalize="none"
+        autoCorrect={false}
+        voice={false}
+      />
       <Field label="Display name" value={name} onChangeText={setName} placeholder="Kelly" />
       {clean && !USERNAME_RE.test(clean) ? (
         <Text style={{ fontFamily: fonts.body, fontSize: 13, color: colors.sand }}>3–20 characters: a–z, 0–9 and _</Text>

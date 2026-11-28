@@ -94,6 +94,7 @@ export const PRIVACY: LegalSection[] = [
       'Activity: daily step counts you log or import.',
       'Wearables (only if you connect them): sleep, heart rate, HRV, readiness and steps from Apple Health or Oura. These stay on your phone except the daily steps, and a 7-day summary sent with AI coach requests you make.',
       'Settings: reminder time and time zone, notification preferences, and a record of what you agreed to and when.',
+      'Voice input: if you tap a mic to dictate, your phone or browser’s own speech service (Apple’s, on iPhone) turns your voice into text. rep. never receives or stores audio — only the text that appears in the field.',
       'Devices: if you turn on notifications, a notification address for your phone (no contacts, location or advertising IDs).',
       'Technical data: our hosting and database providers keep short-lived service logs that include IP addresses and request times, for security and troubleshooting.',
       'Error reports: if the app crashes, the type of error and the screen it happened on. Emails, IDs and all numbers are removed before it’s stored.',

@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { SplitWorkoutEditor } from '@/src/components/SplitWorkoutEditor';
+import { Dictate } from '@/src/components/VoiceButton';
 import { Body, Button, Card, Divider, Eyebrow, H2, Icon, Row, Screen } from '@/src/components/ui';
 import { startSplitWorkout } from '@/src/splits';
 import { uid, useStore } from '@/src/store';
@@ -82,19 +83,26 @@ export default function SplitScreen() {
       />
       <Screen padTop={false}>
         <Eyebrow>{SOURCE_LABEL[split.source]}</Eyebrow>
-        <TextInput
-          value={split.name}
-          onChangeText={(name) => saveSplit({ ...split, name })}
-          style={{
-            fontFamily: fonts.display,
-            fontSize: 32,
-            color: colors.cream,
-            padding: 0,
-            marginTop: space(1),
-            outlineStyle: 'none' as never,
-          }}
-          accessibilityLabel="Split name"
-        />
+        <Row gap={2}>
+          <TextInput
+            value={split.name}
+            onChangeText={(name) => saveSplit({ ...split, name })}
+            style={{
+              fontFamily: fonts.display,
+              fontSize: 32,
+              color: colors.cream,
+              flex: 1,
+              padding: 0,
+              marginTop: space(1),
+              outlineStyle: 'none' as never,
+            }}
+            accessibilityLabel="Split name"
+          />
+          <Dictate
+            onText={(spoken) => saveSplit({ ...split, name: spoken.trim().replace(/^./, (c) => c.toUpperCase()) })}
+            label="the split name"
+          />
+        </Row>
         {split.notes ? (
           <Body muted style={{ fontSize: 14, marginTop: space(2) }}>
             {split.notes}

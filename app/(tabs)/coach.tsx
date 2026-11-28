@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Body, Button, Card, Display, Eyebrow, H2, Icon, Italic, Row, tap } from '@/src/components/ui';
 import { askCoach, generatePlan } from '@/src/coach';
 import { hasConsent, recordConsent } from '@/src/consent';
+import { Dictate } from '@/src/components/VoiceButton';
+import { appendDictation } from '@/src/voice';
 import { useStore } from '@/src/store';
 import { exerciseLabel, saveToCoachFolder, startPlannedWorkout, toPlanned } from '@/src/splits';
 import { checkCoachAccess, type CoachAccess, isCoachConfigured, usesAccountForCoach } from '@/src/api';
@@ -272,6 +274,7 @@ export default function Coach() {
             onSubmitEditing={() => send(text)}
             blurOnSubmit={false}
           />
+          <Dictate onText={(spoken) => setText((t) => appendDictation(t, spoken))} label="a message" />
           <Pressable
             onPress={() => send(text)}
             disabled={!text.trim() || sending}

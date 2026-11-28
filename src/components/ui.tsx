@@ -20,6 +20,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, gradients, radius, space } from '../theme';
+import { appendDictation, useDictation } from '../voice';
+import { MicButton, VoiceStatus } from './VoiceButton';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 export const Icon = ({ name, size = 20, color = colors.text }: { name: IconName; size?: number; color?: string }) => (
@@ -273,12 +275,26 @@ export function Chip({ label, active, onPress, icon }: { label: string; active?:
   );
 }
 
+const NO_VOICE = new Set(['email', 'username', 'password', 'new-password', 'current-password', 'one-time-code', 'tel']);
+
+/**
+ * Labeled text input. Word fields get a mic for voice-to-text (where the browser supports it); number,
+ * password, email and username fields don't. Pass `voice={false}` to turn it off.
+ */
 export function Field({
   label,
   suffix,
   style,
+  voice,
   ...props
-}: TextInputProps & { label?: string; suffix?: string; style?: StyleProp<ViewStyle> }) {
+}: TextInputProps & { label?: string; suffix?: string; style?: StyleProp<ViewStyle>; voice?: boolean }) {
+  const wordsField =
+    !props.secureTextEntry &&
+    props.editable !== false &&
+    (!props.keyboardType || props.keyboardType === 'default') &&
+    !NO_VOICE.has(String(props.autoComplete ?? ''));
+  const dictation = useDictation((spoken) => props.onChangeText?.(appendDictation(String(props.value ?? ''), spoken)));
+  const mic = (voice ?? wordsField) && dictation.supported && !!props.onChangeText;
   return (
     <View style={[{ gap: space(1.5) }, style]}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
@@ -290,7 +306,15 @@ export function Field({
           {...props}
         />
         {suffix ? <Text style={styles.suffix}>{suffix}</Text> : null}
+        {mic ? (
+          <MicButton
+            listening={dictation.listening}
+            onPress={dictation.listening ? dictation.stop : dictation.start}
+            label={label ?? props.placeholder}
+          />
+        ) : null}
       </View>
+      {mic ? <VoiceStatus listening={dictation.listening} interim={dictation.interim} error={dictation.error} /> : null}
     </View>
   );
 }
