@@ -243,12 +243,13 @@ http
             db.consents.push({ granted: true, context: null, ...r, at: new Date().toISOString() });
           return send(201);
         }
-        return send(
-          200,
-          db.consents.filter((c) => c.user_id === eq('user_id')),
-        );
+        let rows = db.consents.filter((c) => c.user_id === eq('user_id') && (!url.searchParams.get('kind') || c.kind === eq('kind')));
+        if ((url.searchParams.get('order') || '').includes('desc')) rows = [...rows].reverse();
+        if (url.searchParams.get('limit')) rows = rows.slice(0, +url.searchParams.get('limit'));
+        return single ? (rows[0] ? send(200, rows[0]) : send(406, NO_ROW)) : send(200, rows);
       }
       if (url.pathname === '/rest/v1/rpc/delete_account_data') return send(204);
+      if (url.pathname === '/rest/v1/rpc/bump_coach_usage') return send(200, 1);
       if (table === 'error_events') {
         if (req.method === 'POST') db.errors.push(first(body));
         return req.method === 'GET' ? send(200, []) : send(201);

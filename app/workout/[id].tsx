@@ -11,6 +11,7 @@ import { SetEntry, useStore, WorkoutExercise } from '@/src/store';
 import { colors, fonts, radius, space } from '@/src/theme';
 import { Dictate } from '@/src/components/VoiceButton';
 import { appendDictation } from '@/src/voice';
+import { VoiceLog } from '@/src/components/VoiceLog';
 
 export default function WorkoutScreen() {
   const { id, logged } = useLocalSearchParams<{ id: string; logged?: string }>();
@@ -129,6 +130,11 @@ export default function WorkoutScreen() {
           style={{ marginTop: space(5) }}
           onPress={() => router.push({ pathname: '/exercise-picker', params: { workoutId: w.id } })}
         />
+        {!w.finishedAt ? (
+          <View style={{ marginTop: space(3) }}>
+            <VoiceLog showOpen={false} />
+          </View>
+        ) : null}
 
         <View>
           <TextInput

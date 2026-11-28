@@ -73,3 +73,76 @@ test('no mic where the browser has no speech recognition (the keyboard mic still
   await expect(page.getByText('Name (optional)')).toBeVisible();
   await expect(page.getByLabel(/^Dictate/)).toHaveCount(0);
 });
+
+test.describe('log a set by voice', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(fakeSpeech);
+  });
+
+  test('no workout yet: starts one and adds squats with the numbers filled in, and Undo removes it', async ({ page, seed, store }) => {
+    await seed({}, '/');
+    await say(page, 'I just did a set of squats. 5 reps of 60 lbs.');
+    await page.getByRole('button', { name: 'Log a set by voice' }).first().click();
+    await expect(page.getByText(/Started a workout · Barbell Back Squat · 1 set · 5 × 60 lb/)).toBeVisible();
+    let s = await store();
+    const w = s.workouts.find((x: any) => !x.finishedAt);
+    expect(w.exercises).toHaveLength(1);
+    expect(w.exercises[0].name).toBe('Barbell Back Squat');
+    expect(w.exercises[0].sets).toHaveLength(1);
+    expect(w.exercises[0].sets[0]).toMatchObject({ reps: 5, done: true });
+    expect(w.exercises[0].sets[0].weightKg).toBeCloseTo(27.2155, 3);
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    s = await store();
+    expect(s.workouts.filter((x: any) => !x.finishedAt)).toHaveLength(0);
+  });
+
+  test('workout in progress: fills the next planned set of that exercise instead of adding a new one', async ({ page, seed, store }) => {
+    const w = {
+      id: 'w1',
+      title: 'Lower A',
+      startedAt: new Date().toISOString(),
+      exercises: [
+        {
+          id: 'e1',
+          name: 'Goblet Squat',
+          category: 'strength',
+          kind: 'weighted',
+          sets: [
+            { reps: 10, done: true, weightKg: 15 },
+            { reps: 10, done: false },
+            { reps: 10, done: false },
+          ],
+        },
+      ],
+    };
+    await seed({ workouts: [w] }, '/workout/w1');
+    await say(page, 'squats 10 reps at 35 pounds');
+    await page.getByRole('button', { name: 'Log a set by voice' }).click();
+    await expect(page.getByText(/Added · Goblet Squat · 1 set · 10 × 35 lb/)).toBeVisible();
+    const sets = (await store()).workouts[0].exercises[0].sets;
+    expect(sets).toHaveLength(3);
+    expect(sets[1]).toMatchObject({ reps: 10, done: true });
+    expect(sets[1].weightKg).toBeCloseTo(15.876, 2);
+    expect(sets[2].done).toBe(false);
+  });
+
+  test('explains when it can’t tell what was done', async ({ page, seed, store }) => {
+    await seed({}, '/train');
+    await say(page, 'I did squats');
+    await page.getByRole('button', { name: 'Log a set by voice' }).click();
+    await expect(page.getByText(/Heard “I did squats”\. Didn’t catch the numbers/)).toBeVisible();
+    expect((await store()).workouts).toHaveLength(0);
+  });
+});
+
+test('without speech recognition you can type the same sentence', async ({ page, seed, store }) => {
+  await page.addInitScript(() => Object.assign(window, { SpeechRecognition: undefined, webkitSpeechRecognition: undefined }));
+  await seed({}, '/');
+  await page.getByRole('button', { name: 'Type a set instead' }).click();
+  await page.getByLabel('Describe the set').fill('3 sets of 10 bench at 135');
+  await page.getByRole('button', { name: 'Log it' }).click();
+  await expect(page.getByText(/Barbell Bench Press · 3 sets · 10 × 135 lb/)).toBeVisible();
+  const ex = (await store()).workouts[0].exercises[0];
+  expect(ex.sets).toHaveLength(3);
+});

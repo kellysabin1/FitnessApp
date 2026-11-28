@@ -13,6 +13,7 @@ import { lastNDates, relativeDay, setsDone, weekStreak, workoutDurationMin, work
 import { healthForDate, todayKey, useStore } from '@/src/store';
 import { colors, fonts, gradients, space } from '@/src/theme';
 import { displayWeight, weightLabel } from '@/src/units';
+import { VoiceLog } from '@/src/components/VoiceLog';
 
 export default function Today() {
   const s = useStore();
@@ -110,6 +111,9 @@ export default function Today() {
 
         {/* Workout CTA */}
         <SectionHeader title="Train" action="History" onAction={() => router.push('/train')} />
+        <View style={{ marginBottom: space(3) }}>
+          <VoiceLog />
+        </View>
         {!active ? <UpNextCard style={{ marginBottom: space(3) }} /> : null}
         {active ? (
           <Card tone="tortoise" onPress={() => router.push(`/workout/${active.id}`)}>

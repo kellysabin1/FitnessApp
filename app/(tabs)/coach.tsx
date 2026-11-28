@@ -329,7 +329,7 @@ function CoachConsent({ insetTop }: { insetTop: number }) {
     'Weight and body-fat entries, and your targets and current split',
     'Your recent workouts and estimated maxes',
     'A 7-day summary from connected wearables (sleep, heart rate, HRV, steps)',
-    'What you type in the chat',
+    'What you type in the chat — and, if rep. can’t understand a set you log by voice on its own, that one sentence',
   ];
   return (
     <LinearGradient colors={gradients.screen} style={{ flex: 1 }}>

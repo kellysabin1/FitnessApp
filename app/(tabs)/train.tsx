@@ -9,6 +9,7 @@ import { TEMPLATES } from '@/src/templates';
 import { byGoals } from '@/src/splits';
 import { UpNextCard } from '@/src/components/UpNext';
 import { displayWeight, weightLabel } from '@/src/units';
+import { VoiceLog } from '@/src/components/VoiceLog';
 
 export default function Train() {
   const s = useStore();
@@ -30,6 +31,9 @@ export default function Train() {
       </Display>
 
       <UpNextCard style={{ marginTop: space(6) }} />
+      <View style={{ marginTop: space(3) }}>
+        <VoiceLog />
+      </View>
 
       <Button
         title="Start empty workout"

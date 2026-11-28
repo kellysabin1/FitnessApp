@@ -360,6 +360,53 @@ app.post('/coach/split', requireCoach, async (req, res) => {
   }
 });
 
+// Voice logging fallback: turn one spoken sentence into a set. Only what was said and the exercise names
+// are sent — no profile or history (the app understands most sentences on its own, without this).
+const ParseLogBody = z.object({
+  text: z.string().min(1).max(500),
+  unit: z.enum(['lb', 'kg']),
+  library: z.array(z.string().max(80)).max(400),
+});
+const ParsedLogOut = z.object({
+  understood: z.boolean().describe('false if this is not about an exercise someone just did'),
+  exercise: z.string().nullable().describe('the matching name from the library, or the exercise as said if none fits'),
+  sets: z.number().int().describe('number of sets done, usually 1'),
+  reps: z.number().int().nullable(),
+  weight: z.number().nullable(),
+  weightUnit: z.enum(['lb', 'kg']).nullable(),
+  seconds: z.number().int().nullable().describe('duration for timed or cardio exercises'),
+  distance: z.number().nullable(),
+  distanceUnit: z.enum(['mi', 'km']).nullable(),
+  warmup: z.boolean(),
+});
+
+app.post('/coach/parse-log', requireCoach, async (req, res) => {
+  const parsed = ParseLogBody.safeParse(req.body);
+  if (!parsed.success) return void res.status(400).json({ error: 'Bad request' });
+  try {
+    if (!(await takeQuota(req, res, 'chat'))) return;
+    const response = await client.beta.messages.parse({
+      model: MODEL,
+      max_tokens: 1000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { effort: 'low', format: betaZodOutputFormat(ParsedLogOut) },
+      system: [
+        {
+          type: 'text',
+          text: `You read one sentence someone said while working out and extract the set they just did. Their default weight unit is ${parsed.data.unit}. Pick the exercise name from this library when one fits: ${parsed.data.library.join(', ')}`,
+        },
+      ],
+      messages: [{ role: 'user', content: parsed.data.text }],
+    });
+    if (response.stop_reason === 'refusal' || !response.parsed_output)
+      return void res.status(502).json({ error: 'Couldn’t understand that one.' });
+    res.json(response.parsed_output);
+  } catch (e) {
+    handleError(e, res);
+  }
+});
+
 const TargetPlanBody = ContextBody.extend({ target: z.string().max(1000) });
 
 app.post('/coach/target-plan', requireCoach, async (req, res) => {
