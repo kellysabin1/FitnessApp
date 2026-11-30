@@ -4,7 +4,7 @@ import { finishSetup } from '@/src/social/invite';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
 import { Body, Button, Chip, Display, Eyebrow, Field, Heart, Italic, Row, Screen } from '@/src/components/ui';
-import { Experience, Goal, GOAL_LABEL, todayKey, useStore } from '@/src/store';
+import { Experience, Goal, GOAL_LABEL, type Sex, SEX_OPTIONS, todayKey, useStore } from '@/src/store';
 import { colors, fonts, space } from '@/src/theme';
 import { Units, ftInToCm, inputToKg, weightLabel } from '@/src/units';
 
@@ -22,6 +22,7 @@ export default function Onboarding() {
   const [weight, setWeight] = useState('');
   const [goalWeight, setGoalWeight] = useState('');
   const [birthYear, setBirthYear] = useState('');
+  const [sex, setSex] = useState<Sex | undefined>(s.profile.sex);
   const [experience, setExperience] = useState<Experience>(s.profile.experience);
   const [days, setDays] = useState(s.profile.daysPerWeek);
   const [equipment, setEquipment] = useState(s.profile.equipment);
@@ -39,6 +40,7 @@ export default function Onboarding() {
       heightCm,
       goalWeightKg: inputToKg(goalWeight, units),
       birthYear: parseInt(birthYear) || undefined,
+      sex,
       experience,
       daysPerWeek: days,
       equipment,
@@ -146,6 +148,14 @@ export default function Onboarding() {
                 suffix={weightLabel(units)}
               />
             </Row>
+            <View style={{ gap: space(2) }}>
+              <Text style={label}>Gender (optional — helps your coach tailor workouts)</Text>
+              <Row gap={2} style={{ flexWrap: 'wrap' }}>
+                {SEX_OPTIONS.map((o) => (
+                  <Chip key={o.label} label={o.label} active={sex === o.value} onPress={() => setSex(o.value)} />
+                ))}
+              </Row>
+            </View>
             <Field
               label="Birth year (optional)"
               value={birthYear}

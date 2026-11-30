@@ -75,6 +75,17 @@ export default function Today() {
           )}
         </Display>
 
+        {!s.tutorialSeen ? (
+          <Card tone="satin" style={{ marginTop: space(5), gap: space(2) }} onPress={() => router.push('/tutorial')}>
+            <Eyebrow color={colors.latte}>New here?</Eyebrow>
+            <Body>See how rep. works — logging, splits, progress, challenges and the coach, in six quick screens.</Body>
+            <Row gap={2}>
+              <Button small title="Show me" icon="arrow-forward" onPress={() => router.push('/tutorial')} />
+              <Button small variant="ghost" title="Not now" onPress={() => s.set({ tutorialSeen: true })} />
+            </Row>
+          </Card>
+        ) : null}
+
         {/* Hero: steps ring + readiness */}
         <Card tone="croc" style={{ marginTop: space(6) }}>
           <Row gap={5}>

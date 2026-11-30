@@ -25,7 +25,7 @@ import { pushState } from '@/src/social/push';
 import { loadReminders } from '@/src/social/reminders';
 import { router } from 'expo-router';
 import { checkCoachAccess, type CoachAccess, testCoachConnection } from '@/src/api';
-import { Experience, Goal, GOAL_LABEL, useStore } from '@/src/store';
+import { Experience, Goal, GOAL_LABEL, SEX_OPTIONS, useStore } from '@/src/store';
 import { colors, fonts, space } from '@/src/theme';
 import { cmToFtIn, ftInToCm, inputToKg, kgToInput, weightLabel } from '@/src/units';
 
@@ -84,6 +84,17 @@ export default function You() {
           </Row>
         </Card>
       ) : null}
+
+      <SectionHeader title="Help" />
+      <Card onPress={() => router.push('/tutorial')}>
+        <Connection
+          icon="book-outline"
+          tint={colors.latte}
+          title="How rep. works"
+          sub="A quick walkthrough of logging, splits, progress, challenges and the coach."
+          action={<Icon name="chevron-forward" size={18} color={colors.textMuted} />}
+        />
+      </Card>
 
       <SectionHeader title="Privacy" />
       <Card onPress={() => router.push('/your-data')}>
@@ -208,6 +219,14 @@ export default function You() {
       <SectionHeader title="Profile" />
       <Card style={{ gap: space(4) }}>
         <Field label="Name" value={p.name} onChangeText={(name) => s.updateProfile({ name })} />
+        <View style={{ gap: space(2) }}>
+          <Text style={styles.label}>Gender (optional — helps your coach tailor workouts)</Text>
+          <Row gap={2} style={{ flexWrap: 'wrap' }}>
+            {SEX_OPTIONS.map((o) => (
+              <Chip key={o.label} label={o.label} active={p.sex === o.value} onPress={() => s.updateProfile({ sex: o.value })} />
+            ))}
+          </Row>
+        </View>
         <View style={{ gap: space(2) }}>
           <Text style={styles.label}>Units</Text>
           <Row gap={2}>

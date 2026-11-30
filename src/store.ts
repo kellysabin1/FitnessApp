@@ -27,9 +27,18 @@ export const GOAL_LABEL: Record<Goal, string> = {
 
 export type Experience = 'beginner' | 'intermediate' | 'advanced';
 
+export type Sex = 'female' | 'male' | 'other';
+/** Asked as "gender" (optional) so the coach can tailor workouts; unset = prefer not to say. */
+export const SEX_OPTIONS: { value: Sex | undefined; label: string }[] = [
+  { value: 'female', label: 'Female' },
+  { value: 'male', label: 'Male' },
+  { value: 'other', label: 'Non-binary / other' },
+  { value: undefined, label: 'Prefer not to say' },
+];
+
 export interface Profile {
   name: string;
-  sex?: 'female' | 'male' | 'other';
+  sex?: Sex;
   birthYear?: number;
   heightCm?: number;
   goalWeightKg?: number;
@@ -181,6 +190,8 @@ interface State {
   dataOwner?: string;
   /** Last local change to profile, units or custom exercises (ISO) — used to sync. */
   userDataUpdatedAt?: string;
+  /** Has this person seen (or skipped) the "How rep. works" walkthrough? */
+  tutorialSeen?: boolean;
   /** Result of the last coach connection check. */
   coachStatus?: 'ok' | 'unauthorized' | 'unreachable' | 'no_access';
 
