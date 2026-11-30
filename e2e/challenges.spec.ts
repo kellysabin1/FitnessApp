@@ -38,3 +38,31 @@ test('challenge page: tick a daily task and see it in the points breakdown', asy
   await page.getByLabel('How scoring works').click();
   await expect(page.locator('text=/Each workout = 10 points/')).toBeVisible();
 });
+
+test('friends are invited, not added: the invite shows as pending on the challenge', async ({ page, seed }) => {
+  await seed({}, '/challenge/c1');
+  await page.getByText('+ Invite a friend').click();
+  await expect(page.getByText('nothing of theirs is shared until they join', { exact: false })).toBeVisible();
+  await page.getByText('Invite', { exact: true }).click();
+  await expect(page.getByText('Invited', { exact: true })).toBeVisible();
+  await expect(page.getByText('Invite sent to Bestie', { exact: false })).toBeVisible();
+  expect((await mockState()).invites).toEqual([{ challenge_id: 'c1', user_id: 'uB' }]);
+});
+
+test('an invite waits on the Friends tab; joining records consent first', async ({ page, seed }) => {
+  await seed({}, '/friends');
+  await expect(page.getByText('Step it up')).toBeVisible();
+  await expect(page.getByText('From Bestie')).toBeVisible();
+  await expect(page.getByText('Joining shares your workouts and steps', { exact: false })).toBeVisible();
+  await page.getByText('Join challenge').click();
+  await expect.poll(async () => (await mockState()).accepted).toEqual(['c2']);
+  const consent = (await mockState()).consents.find((c: any) => c.kind === 'challenge_sharing');
+  expect(consent).toMatchObject({ user_id: 'uA', granted: true, context: 'invite:c2' });
+});
+
+test('declining an invite removes it', async ({ page, seed }) => {
+  await seed({}, '/friends');
+  await page.getByText('Decline', { exact: true }).click();
+  await expect(page.getByText('Step it up')).toHaveCount(0);
+  expect((await mockState()).accepted).toEqual([]);
+});

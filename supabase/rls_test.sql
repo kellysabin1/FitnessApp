@@ -28,16 +28,17 @@ select pg_temp.as_user(:'B'); update friendships set status = 'accepted' where a
 select pg_temp.as_user(:'A');
 select id as ch from create_challenge('Glute girls', current_date - 1, current_date + 13, true, true, true, true, 8000,
   '[{"title":"Glutes & hamstrings","exercises":["Hip Thrust"]}]') \gset
-\echo '--- T7 friend added directly OK; stranger cannot be added (expect ERROR):'
-select add_friend_to_challenge(:'ch', :'B');
-select add_friend_to_challenge(:'ch', :'C');
+\echo '--- T7 friend invited OK; stranger cannot be invited (expect ERROR); friend accepts (expect t):'
+select invite_friend_to_challenge(:'ch', :'B');
+select invite_friend_to_challenge(:'ch', :'C');
+select pg_temp.as_user(:'B'); select accept_challenge_invite(:'ch') is not null;
 \echo '--- T8 stranger cannot see challenge (expect 0):'
 select pg_temp.as_user(:'C'); select count(*) from challenges;
 
 select pg_temp.as_user(:'A');
-insert into workouts(user_id, id, title, started_at, finished_at, local_day, duration_min, plan_item)
-values (:'A', 'w1', 'Glutes & hamstrings', now() - interval '1 day', now() - interval '1 day' + interval '45 min', current_date - 1, 45, 'Glutes & hamstrings'),
-       (:'A', 'w2', 'Upper', now(), now() + interval '40 min', current_date, 40, null);
+insert into workouts(user_id, id, title, started_at, finished_at, local_day, duration_min, plan_item, sets_done)
+values (:'A', 'w1', 'Glutes & hamstrings', now() - interval '1 day', now() - interval '1 day' + interval '45 min', current_date - 1, 45, 'Glutes & hamstrings', 3),
+       (:'A', 'w2', 'Upper', now(), now() + interval '40 min', current_date, 40, null, 3);
 insert into daily_steps(user_id, day, steps) values (:'A', current_date - 1, 9000);
 -- an old workout + steps from before the challenge started (should stay private)
 insert into workouts(user_id, id, title, started_at, finished_at, local_day, duration_min)
@@ -132,7 +133,8 @@ select count(*) from user_data; select count(*) from body_entries;
 \echo '--- T35 friend in a shared challenge cannot see Kellys profile data or body stats (expect 0, 0):'
 select pg_temp.as_user(:'A');
 select id as pch2 from create_challenge('Shared', current_date - 1, current_date + 6, true, true, true, true, 8000, '[]') \gset
-select add_friend_to_challenge(:'pch2', :'B');
+select invite_friend_to_challenge(:'pch2', :'B');
+select pg_temp.as_user(:'B'); select accept_challenge_invite(:'pch2') is not null;
 select pg_temp.as_user(:'B'); select count(*) from user_data where user_id = :'A'; select count(*) from body_entries where user_id = :'A';
 \echo '--- T36 cannot write someone elses body stats (expect ERROR):'
 insert into body_entries(user_id, id, day, weight_kg) values (:'A', 'evil', current_date, 50);
@@ -141,7 +143,9 @@ select pg_temp.as_user(:'A');
 select id as tch, tasks from create_challenge('Tasks', current_date - 1, current_date + 6, true, true, true, true, 8000, '[]', 'any', null,
   '["  Drink 3 L water ", "", "Stretch 10 min"]') \gset
 select :'tasks';
-select add_friend_to_challenge(:'tch', :'B');
+select invite_friend_to_challenge(:'tch', :'B');
+select pg_temp.as_user(:'B'); select accept_challenge_invite(:'tch') is not null;
+select pg_temp.as_user(:'A');
 \echo '--- T38 four tasks / overlong task (expect 2 ERRORs):'
 select create_challenge('Too many', current_date, current_date + 6, true, true, true, true, 8000, '[]', 'any', null, '["a","b","c","d"]');
 select create_challenge('Too long', current_date, current_date + 6, true, true, true, true, 8000, '[]', 'any', null, jsonb_build_array(repeat('x', 61)));
@@ -208,6 +212,42 @@ insert into reminder_settings(user_id, tz) values (:'B', 'Mars/Olympus') on conf
 select count(*) from due_reminders() where user_id = :'B';
 update reminder_settings set remind_at = ((now() at time zone 'UTC')::time + interval '1 hour')::time where user_id = :'C';
 select count(*) from due_reminders() where user_id = :'C' and (now() at time zone 'UTC')::time < '23:00';
+
+-- ───── v9: challenge invites, a workout needs a completed set ─────
+reset role; set role authenticated;
+select pg_temp.as_user(:'A'); insert into friendships(requester, addressee) values (:'A', :'C');
+select pg_temp.as_user(:'C'); update friendships set status = 'accepted' where addressee = :'C';
+select pg_temp.as_user(:'A');
+select id as ich from create_challenge('Invite only', current_date - 1, current_date + 6, true, true, true, true, 8000, '[]') \gset
+\echo '--- T63 an invite alone shares nothing: invitee sees the invite (expect 1) but not the challenge or workouts (expect 0, 0):'
+select invite_friend_to_challenge(:'ich', :'C');
+select pg_temp.as_user(:'C');
+select count(*) from my_challenge_invites() where challenge_id = :'ich';
+select count(*) from challenges where id = :'ich';
+select count(*) from workouts where user_id = :'A';
+\echo '--- T64 no direct inserts, no inviting from outside the challenge, no accepting for someone else (expect 3 ERRORs):'
+insert into challenge_invites(challenge_id, user_id, invited_by) values (:'ich', :'C', :'A');
+select invite_friend_to_challenge(:'ich', :'A');
+select pg_temp.as_user(:'B'); select accept_challenge_invite(:'ich');
+\echo '--- T65 invitee accepts: now a member who sees the challenge (expect 1), invite gone (expect 0), feed says joined (expect 1):'
+select pg_temp.as_user(:'C'); select accept_challenge_invite(:'ich') is not null;
+select count(*) from challenges where id = :'ich';
+select count(*) from my_challenge_invites();
+select count(*) from activity where challenge_id = :'ich' and kind = 'joined' and user_id = :'C';
+\echo '--- T66 accepting twice / inviting someone already in (expect 2 ERRORs):'
+select accept_challenge_invite(:'ich');
+select pg_temp.as_user(:'A'); select invite_friend_to_challenge(:'ich', :'C');
+\echo '--- T67 invitee declines: invite gone (expect 0) and they never joined (accept expect ERROR):'
+select id as ich2 from create_challenge('Declined', current_date, current_date + 6, true, true, true, true, 8000, '[]') \gset
+select invite_friend_to_challenge(:'ich2', :'C');
+select pg_temp.as_user(:'C'); delete from challenge_invites where challenge_id = :'ich2';
+select count(*) from my_challenge_invites();
+select accept_challenge_invite(:'ich2');
+\echo '--- T68 a workout with no completed sets scores nothing (expect kelly 2 workouts, not 3):'
+select pg_temp.as_user(:'A');
+insert into workouts(user_id, id, title, started_at, finished_at, local_day, duration_min, sets_done)
+values (:'A', 'empty1', 'Nothing logged', now(), now() + interval '5 min', current_date, 5, 0);
+select username, workouts from challenge_leaderboard(:'ich') where username = 'kelly';
 
 -- ───── v8: privacy, consent, monitoring, account deletion ─────
 reset role; set role authenticated;

@@ -1,10 +1,10 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { type NativeStackNavigationProp, router, Stack, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Body, Button, Card, Eyebrow, Icon, Row, Screen, tap } from '@/src/components/ui';
 import { CATEGORY_LABEL } from '@/src/exercises';
 import { When, WhenPicker } from '@/src/components/WhenPicker';
-import { beats, previousSession, whenLabel, workoutDurationMin } from '@/src/stats';
+import { beats, previousSession, setsDone, whenLabel, workoutDurationMin } from '@/src/stats';
 import { displayWeight, inputToKg, kgToInput, Units, weightLabel } from '@/src/units';
 import { afterWorkoutSaved } from '@/src/social/after';
 import { SetEntry, useStore, WorkoutExercise } from '@/src/store';
@@ -26,6 +26,20 @@ export default function WorkoutScreen() {
   const [editingWhen, setEditingWhen] = useState(false);
   const elapsed = useElapsed(w?.startedAt, w?.finishedAt);
 
+  // A past workout only counts once it has a completed set: leaving one without any discards it
+  // (otherwise an empty "workout" would sit in your history and score challenge points).
+  const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
+  useEffect(() => {
+    // 'removed' fires only when the screen really closes (not on a dev-mode remount)
+    const unsubscribe = navigation.addListener('removed', () => {
+      if (!logged) return;
+      const cur = useStore.getState().workouts.find((x) => x.id === id);
+      if (cur?.finishedAt && setsDone(cur) === 0) useStore.getState().deleteWorkout(cur.id);
+    });
+    // the event arrives after this cleanup runs, so unsubscribe a moment later
+    return () => queueMicrotask(unsubscribe);
+  }, [navigation, id, logged]);
+
   if (!w) {
     return (
       <Screen padTop={false}>
@@ -35,6 +49,16 @@ export default function WorkoutScreen() {
   }
 
   const isDone = !!w.finishedAt;
+  const hasSet = setsDone(w) > 0;
+  const needSet = (
+    <Body muted style={{ fontSize: 13, textAlign: 'center', marginTop: space(2) }}>
+      {isDone && logged
+        ? 'Add at least one completed set to save — leaving without one discards this workout.'
+        : isDone
+          ? 'A workout needs at least one completed set — tick one off, or delete it with the bin icon.'
+          : 'Tick off at least one set to finish — or delete this workout with the bin icon.'}
+    </Body>
+  );
   const setEx = (exId: string, fn: (e: WorkoutExercise) => WorkoutExercise) =>
     update(w.id, (cur) => ({ ...cur, exercises: cur.exercises.map((e) => (e.id === exId ? fn(e) : e)) }));
 
@@ -159,6 +183,7 @@ export default function WorkoutScreen() {
             title={logged ? 'Save workout' : 'Done'}
             icon="checkmark"
             style={{ marginTop: space(6) }}
+            disabled={!hasSet}
             onPress={() => {
               // logged-after-the-fact workouts get announced to challenges; edits to old ones just sync
               afterWorkoutSaved(w.id, { announce: !!logged });
@@ -168,10 +193,17 @@ export default function WorkoutScreen() {
         ) : null}
 
         {!isDone && !finishing && (
-          <Button title="Finish workout" icon="checkmark" style={{ marginTop: space(6) }} onPress={() => setFinishing(true)} />
+          <Button
+            title="Finish workout"
+            icon="checkmark"
+            style={{ marginTop: space(6) }}
+            disabled={!hasSet}
+            onPress={() => setFinishing(true)}
+          />
         )}
+        {!hasSet ? needSet : null}
 
-        {finishing && (
+        {finishing && hasSet && (
           <Card tone="tortoise" style={{ marginTop: space(6), gap: space(4) }}>
             <Text style={styles.cardTitle}>How did that feel?</Text>
             <Row gap={2} style={{ justifyContent: 'space-between' }}>

@@ -80,7 +80,43 @@ export async function pushToUsers(userIds: string[], message: PushMessage, ttlSe
 
 const ActivityBody = z.object({ ids: z.array(z.number().int().positive()).min(1).max(10) });
 
+const InviteBody = z.object({ challengeId: z.string().uuid(), friendId: z.string().uuid() });
+
 export function mountPushRoutes(app: Express) {
+  // "You're invited": only for an invite this person sent in the last 10 minutes, so it can't be replayed.
+  app.post('/push/invite', async (req: Request, res: Response) => {
+    if (!pushConfigured()) return void res.status(503).json({ error: 'Notifications not configured' });
+    const parsed = InviteBody.safeParse(req.body);
+    if (!parsed.success) return void res.status(400).json({ error: 'Bad request' });
+    const user = await userFromRequest(req);
+    if (!user) return void res.status(401).json({ error: 'Sign in again' });
+    try {
+      const since = new Date(Date.now() - 10 * 60_000).toISOString();
+      const { data: invite } = await db()
+        .from('challenge_invites')
+        .select('challenge_id, challenges(name)')
+        .eq('challenge_id', parsed.data.challengeId)
+        .eq('user_id', parsed.data.friendId)
+        .eq('invited_by', user.id)
+        .gte('created_at', since)
+        .maybeSingle();
+      if (!invite) return void res.json({ sent: 0 });
+      const { data: me } = await db().from('profiles').select('username, display_name').eq('id', user.id).single();
+      const name = me?.display_name || (me?.username ? `@${me.username}` : 'A friend');
+      const challengeName = (invite as any).challenges?.name ?? 'a challenge';
+      const sent = await pushToUsers([parsed.data.friendId], {
+        title: `${name} invited you to a challenge 🏆`,
+        body: `${challengeName} — open rep. to join or decline.`,
+        url: '/friends',
+        tag: `invite-${parsed.data.challengeId}`,
+      });
+      res.json({ sent });
+    } catch (e) {
+      console.error('push/invite failed', e);
+      res.status(500).json({ error: 'Could not send the notification' });
+    }
+  });
+
   app.get('/push/public-key', async (_req: Request, res: Response) => {
     if (!pushConfigured()) return void res.status(503).json({ error: 'Notifications not configured' });
     try {

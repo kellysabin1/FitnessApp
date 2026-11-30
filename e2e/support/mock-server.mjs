@@ -60,6 +60,32 @@ function fresh() {
     ],
     joined: [],
     checks: [],
+    // challenge invites: ones kelly sent (challenge page) and ones waiting for her (Friends tab)
+    invites: [],
+    myInvites: [
+      {
+        challenge_id: 'c2',
+        name: 'Step it up',
+        starts_on: today(),
+        ends_on: '2099-01-01',
+        mode: 'any',
+        description: null,
+        invited_by: 'uB',
+        invited_by_username: 'bestie',
+        invited_by_name: 'Bestie',
+        created_at: '2026-11-29T10:00:00.000Z',
+      },
+    ],
+    accepted: [],
+    friendships: [
+      {
+        requester: 'uA',
+        addressee: 'uB',
+        status: 'accepted',
+        req: { id: 'uA', username: 'kelly', display_name: 'Kelly' },
+        add: { id: 'uB', username: 'bestie', display_name: 'Bestie' },
+      },
+    ],
     deleted: [],
     errors: [],
     log: [],
@@ -134,6 +160,7 @@ http
       // ── rep-coach server stand-ins
       if (url.pathname === '/reminders/status') return send(200, { push: true, email: false });
       if (url.pathname === '/push/public-key') return send(503, { error: 'Notifications not configured' });
+      if (url.pathname === '/push/invite') return send(200, { sent: 0 });
       if (url.pathname === '/coach/access') return send(200, { enabled: !!me, limits: { chats: 30, plans: 5 } });
       if (url.pathname === '/errors') {
         db.errors.push(body);
@@ -217,6 +244,27 @@ http
         }
         if (req.method === 'DELETE') return send(204);
         return send(200, Object.values(db.workouts[eq('user_id')] ?? {}));
+      }
+      if (table === 'friendships' && req.method === 'GET') return send(200, db.friendships);
+      if (table === 'challenge_invites') {
+        if (req.method === 'DELETE') {
+          db.myInvites = db.myInvites.filter((i) => i.challenge_id !== eq('challenge_id'));
+          return send(204);
+        }
+        return send(
+          200,
+          db.invites.filter((i) => i.challenge_id === eq('challenge_id')).map((i) => ({ user_id: i.user_id })),
+        );
+      }
+      if (url.pathname === '/rest/v1/rpc/invite_friend_to_challenge') {
+        db.invites.push({ challenge_id: body.p_challenge, user_id: body.p_friend });
+        return send(204);
+      }
+      if (url.pathname === '/rest/v1/rpc/my_challenge_invites') return send(200, db.myInvites);
+      if (url.pathname === '/rest/v1/rpc/accept_challenge_invite') {
+        db.accepted.push(body.p_challenge);
+        db.myInvites = db.myInvites.filter((i) => i.challenge_id !== body.p_challenge);
+        return send(200, body.p_challenge);
       }
       if (['daily_steps', 'activity', 'friendships', 'push_subscriptions', 'challenge_members', 'reactions'].includes(table)) {
         return req.method === 'GET' ? send(200, []) : send(201);

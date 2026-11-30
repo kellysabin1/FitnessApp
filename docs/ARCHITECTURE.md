@@ -109,6 +109,7 @@ Postgres Row-Level Security (RLS). The **service-role key** (bypasses RLS) exist
 | `friendships`           | (requester, addressee) PK + unique index on the unordered pair; pending → accepted                               |
 | `challenges`            | dates, `mode` (`any`/`plan`), scoring flags, `step_goal`, `plan jsonb`, 6-char `invite_code`                     |
 | `challenge_members`     | membership; joins only via RPCs                                                                                  |
+| `challenge_invites`     | (challenge, invited friend, invited_by); seen by the friend + members; accepting is the only way in              |
 | `workouts`              | PK (`user_id`, client-generated `id`); `local_day` (user's TZ), summary metrics + `exercises jsonb`, `plan_item` |
 | `daily_steps`           | PK (`user_id`, `day`)                                                                                            |
 | `activity`, `reactions` | challenge feed; emoji whitelist                                                                                  |
@@ -122,10 +123,11 @@ Postgres Row-Level Security (RLS). The **service-role key** (bypasses RLS) exist
   share** (`shared_on_day(viewer, owner, day)`).
 - Membership checks are `SECURITY DEFINER` functions with a pinned `search_path` (avoids RLS recursion
   and search-path hijacking). State-changing flows go through RPCs (`create_challenge`, `join_challenge`,
-  `add_friend_to_challenge`) with `EXECUTE` revoked from `anon`/`public`.
+  `invite_friend_to_challenge`, `accept_challenge_invite`, `my_challenge_invites`) with `EXECUTE` revoked from
+  `anon`/`public`. Nobody is ever added to a challenge without their own tap (code or accepted invite).
 - **Leaderboard** is computed server-side in SQL (`challenge_leaderboard`, CTE pipeline) so scoring can't
-  be manipulated by the client.
-- **Tests:** `supabase/rls_test.sql` — 63 assertions (`npm run test:db`) (cross-user write attempts, visibility, invite codes,
+  be manipulated by the client. Only workouts with at least one completed working set (`sets_done > 0`) score.
+- **Tests:** `supabase/rls_test.sql` — 69 assertions (`npm run test:db`) (cross-user write attempts, visibility, invite codes,
   scoring incl. plan-only mode and streaks, anon access). Run against local Postgres 16 with a mocked
   `auth.uid()`; also run as an upgrade test from the previous schema version.
 

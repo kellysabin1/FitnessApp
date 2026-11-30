@@ -3,7 +3,6 @@ import { useCallback, useState } from 'react';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import { Body, Button, Card, Divider, Empty, Eyebrow, H2, Icon, Row, Screen, SectionHeader, tap } from '@/src/components/ui';
 import {
-  addFriendToChallenge,
   type Challenge,
   feed as loadFeed,
   type FeedItem,
@@ -17,9 +16,11 @@ import {
   REACTIONS,
   toggleReaction,
   getChallenge,
+  inviteFriendToChallenge,
+  pendingInvites,
   TASK_POINTS,
 } from '@/src/social/api';
-import { notifyActivity } from '@/src/social/push';
+import { notifyActivity, notifyInvite } from '@/src/social/push';
 import { DailyTasks } from '@/src/social/DailyTasks';
 import { Person } from '@/src/social/Person';
 import { shareInvite } from '@/src/social/share';
@@ -37,6 +38,7 @@ export default function ChallengeScreen() {
   const [board, setBoard] = useState<LeaderRow[]>([]);
   const [items, setItems] = useState<FeedItem[]>([]);
   const [friends, setFriends] = useState<Profile[]>([]);
+  const [invited, setInvited] = useState<Set<string>>(new Set());
   const [showAdd, setShowAdd] = useState(false);
   const [toast, setToast] = useState<string | null>(fresh ? 'Challenge created — invite your friends below ✨' : null);
   const [err, setErr] = useState<string | null>(null);
@@ -53,6 +55,9 @@ export default function ChallengeScreen() {
       .catch(() => {});
     loadFeed(id)
       .then(setItems)
+      .catch(() => {});
+    pendingInvites(id)
+      .then((ids) => setInvited(new Set(ids)))
       .catch(() => {});
   }, [id]);
   useFocusEffect(load);
@@ -73,6 +78,7 @@ export default function ChallengeScreen() {
   const running = today >= c.starts_on && today <= c.ends_on;
   const memberIds = new Set(board.map((r) => r.user_id));
   const mySteps = healthForDate(health, today).steps;
+  const invitable = friends.filter((f) => !memberIds.has(f.id));
 
   const donePlan = (title: string) =>
     workouts.some(
@@ -168,37 +174,48 @@ export default function ChallengeScreen() {
           </Row>
           <Pressable onPress={openAdd} style={{ marginTop: space(3) }} hitSlop={8}>
             <Text style={{ fontFamily: fonts.bodyMedium, color: colors.latte, fontSize: 13 }}>
-              {showAdd ? 'Hide friends' : '+ Add a friend directly'}
+              {showAdd ? 'Hide friends' : '+ Invite a friend'}
             </Text>
           </Pressable>
           {showAdd ? (
             <View style={{ marginTop: space(2) }}>
-              {friends.filter((f) => !memberIds.has(f.id)).length === 0 ? (
+              {invitable.length === 0 ? (
                 <Body muted style={{ fontSize: 13 }}>
                   All your friends are already in — or add friends from the Friends tab first.
                 </Body>
               ) : (
-                friends
-                  .filter((f) => !memberIds.has(f.id))
-                  .map((f) => (
+                <>
+                  <Body muted style={{ fontSize: 13 }}>
+                    They’ll get an invite to accept — nothing of theirs is shared until they join.
+                  </Body>
+                  {invitable.map((f) => (
                     <View key={f.id} style={{ paddingVertical: space(2) }}>
                       <Person
                         name={f.display_name}
                         username={f.username}
                         right={
-                          <Button
-                            small
-                            title="Add"
-                            onPress={() =>
-                              addFriendToChallenge(c.id, f.id)
-                                .then(load)
-                                .catch((e) => setErr(e.message))
-                            }
-                          />
+                          invited.has(f.id) ? (
+                            <Text style={{ fontFamily: fonts.body, fontSize: 12, color: colors.textFaint }}>Invited</Text>
+                          ) : (
+                            <Button
+                              small
+                              title="Invite"
+                              onPress={() =>
+                                inviteFriendToChallenge(c.id, f.id)
+                                  .then(() => {
+                                    setInvited((prev) => new Set(prev).add(f.id));
+                                    setToast(`Invite sent to ${f.display_name || '@' + f.username} ✨`);
+                                    notifyInvite(c.id, f.id);
+                                  })
+                                  .catch((e) => setErr(e.message))
+                              }
+                            />
+                          )
                         }
                       />
                     </View>
-                  ))
+                  ))}
+                </>
               )}
             </View>
           ) : null}

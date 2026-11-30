@@ -499,8 +499,55 @@ export async function joinChallenge(code: string): Promise<string> {
   return data as string;
 }
 
-export async function addFriendToChallenge(challengeId: string, friendId: string) {
-  const { error } = await requireSb().rpc('add_friend_to_challenge', { p_challenge: challengeId, p_friend: friendId });
+// ─────────────── Challenge invites ───────────────
+// Joining shares your challenge-day workouts and steps, so friends are invited, never added:
+// they join only by accepting (or with the code).
+
+export interface ChallengeInvite {
+  challenge_id: string;
+  name: string;
+  starts_on: string;
+  ends_on: string;
+  mode: ChallengeMode;
+  description: string | null;
+  invited_by: string;
+  invited_by_username: string;
+  invited_by_name: string;
+  created_at: string;
+}
+
+/** Invite a friend to a challenge you're in. Returns once the invite is saved. */
+export async function inviteFriendToChallenge(challengeId: string, friendId: string) {
+  const { error } = await requireSb().rpc('invite_friend_to_challenge', { p_challenge: challengeId, p_friend: friendId });
+  if (error) throw new Error(friendly(error));
+}
+
+/** Friends with an open invite to this challenge (visible to its members). */
+export async function pendingInvites(challengeId: string): Promise<string[]> {
+  const { data, error } = await requireSb().from('challenge_invites').select('user_id').eq('challenge_id', challengeId);
+  if (error) throw new Error(friendly(error));
+  return (data ?? []).map((r: { user_id: string }) => r.user_id);
+}
+
+/** Invites waiting for me to accept or decline. */
+export async function myChallengeInvites(): Promise<ChallengeInvite[]> {
+  const { data, error } = await requireSb().rpc('my_challenge_invites');
+  if (error) throw new Error(friendly(error));
+  return (data as ChallengeInvite[]) ?? [];
+}
+
+/** Accept an invite: this is agreeing to share challenge-day workouts and steps (the card says so). */
+export async function acceptChallengeInvite(challengeId: string): Promise<string> {
+  await recordConsent('challenge_sharing', true, `invite:${challengeId}`);
+  await syncUp().catch(() => {});
+  const { data, error } = await requireSb().rpc('accept_challenge_invite', { p_challenge: challengeId });
+  if (error) throw new Error(friendly(error));
+  return data as string;
+}
+
+export async function declineChallengeInvite(challengeId: string) {
+  const me = useStore.getState().account!.userId;
+  const { error } = await requireSb().from('challenge_invites').delete().eq('challenge_id', challengeId).eq('user_id', me);
   if (error) throw new Error(friendly(error));
 }
 
@@ -568,6 +615,8 @@ export async function shareFinishedWorkout(w: Workout): Promise<number[]> {
   const acct = useStore.getState().account;
   if (!c || !acct?.username || !w.finishedAt) return [];
   await syncUp();
+  // a workout needs at least one completed set to count (the leaderboard ignores it otherwise)
+  if (setsDone(w) === 0) return [];
   const day = todayKey(new Date(w.startedAt));
   const running = (await myChallenges()).filter((ch) => ch.starts_on <= day && day <= ch.ends_on && workoutCounts(ch, w.planItem));
   if (!running.length) return [];

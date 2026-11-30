@@ -5,7 +5,18 @@ import { Body, Button, Card, Display, Empty, Eyebrow, H2, Icon, Italic, Row, Scr
 import { socialEnabled } from '@/src/config';
 import { PushPrompt } from '@/src/social/PushPrompt';
 import { Person } from '@/src/social/Person';
-import { acceptFriend, type Challenge, type Friendship, listFriendships, myChallenges, removeFriendship } from '@/src/social/api';
+import {
+  acceptChallengeInvite,
+  acceptFriend,
+  type Challenge,
+  type ChallengeInvite,
+  declineChallengeInvite,
+  type Friendship,
+  listFriendships,
+  myChallengeInvites,
+  myChallenges,
+  removeFriendship,
+} from '@/src/social/api';
 import { todayKey, useStore } from '@/src/store';
 import { colors, fonts, space } from '@/src/theme';
 
@@ -64,6 +75,8 @@ function Header() {
 function SignedInFriends() {
   const [challenges, setChallenges] = useState<Challenge[] | null>(null);
   const [friends, setFriends] = useState<Friendship[] | null>(null);
+  const [invites, setInvites] = useState<ChallengeInvite[]>([]);
+  const [busyInvite, setBusyInvite] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -74,7 +87,28 @@ function SignedInFriends() {
     listFriendships()
       .then(setFriends)
       .catch((e) => setErr((e as Error).message));
+    myChallengeInvites()
+      .then(setInvites)
+      .catch(() => setInvites([]));
   }, []);
+
+  const answer = async (inv: ChallengeInvite, accept: boolean) => {
+    setBusyInvite(inv.challenge_id);
+    setErr(null);
+    try {
+      if (accept) {
+        const id = await acceptChallengeInvite(inv.challenge_id);
+        router.push({ pathname: '/challenge/[id]', params: { id } });
+      } else {
+        await declineChallengeInvite(inv.challenge_id);
+      }
+      load();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusyInvite(null);
+    }
+  };
   useFocusEffect(load);
 
   const today = todayKey();
@@ -93,6 +127,37 @@ function SignedInFriends() {
           <Body style={{ color: colors.sand, fontSize: 14 }}>{err}</Body>
           <Button title="Try again" small variant="secondary" style={{ marginTop: space(3) }} onPress={load} />
         </Card>
+      ) : null}
+
+      {invites.length ? (
+        <>
+          <SectionHeader title="Challenge invites" />
+          <View style={{ gap: space(3) }}>
+            {invites.map((inv) => (
+              <Card key={inv.challenge_id} tone="tortoise" style={{ gap: space(2) }}>
+                <Eyebrow color={colors.latte}>{`From ${inv.invited_by_name || '@' + inv.invited_by_username}`}</Eyebrow>
+                <H2>{inv.name}</H2>
+                <Body muted style={{ fontSize: 13 }}>
+                  {`${fmtDay(inv.starts_on)} – ${fmtDay(inv.ends_on)} · ${inv.mode === 'plan' ? 'Group plan' : 'Any workout counts'}`}
+                </Body>
+                {inv.description ? <Body style={{ fontSize: 14 }}>{inv.description}</Body> : null}
+                <Body muted style={{ fontSize: 13 }}>
+                  Joining shares your workouts and steps from the challenge dates with its members. Body stats stay private.
+                </Body>
+                <Row gap={2} style={{ marginTop: space(1) }}>
+                  <Button small title="Join challenge" loading={busyInvite === inv.challenge_id} onPress={() => answer(inv, true)} />
+                  <Button
+                    small
+                    variant="ghost"
+                    title="Decline"
+                    disabled={busyInvite === inv.challenge_id}
+                    onPress={() => answer(inv, false)}
+                  />
+                </Row>
+              </Card>
+            ))}
+          </View>
+        </>
       ) : null}
 
       <SectionHeader title="Challenges" action="Join with code" onAction={() => router.push('/join')} />
@@ -210,3 +275,5 @@ function ChallengeCard({ c, tone }: { c: Challenge; tone: 'croc' | 'satin' | 'de
     </Card>
   );
 }
+
+const fmtDay = (d: string) => new Date(d + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });

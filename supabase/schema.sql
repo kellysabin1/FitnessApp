@@ -208,20 +208,14 @@ begin
     insert into challenge_members (challenge_id, user_id) values (ch, auth.uid());
     insert into activity (challenge_id, user_id, kind, payload) values (ch, auth.uid(), 'joined', '{}'::jsonb);
   end if;
+  -- joining by code also answers any invite to this challenge (v9)
+  delete from challenge_invites where challenge_id = ch and user_id = auth.uid();
   return ch;
 end $$;
 
--- a member can pull an accepted friend straight into a challenge
-create or replace function public.add_friend_to_challenge(p_challenge uuid, p_friend uuid) returns void
-language plpgsql security definer set search_path = public as $$
-begin
-  if not is_member(p_challenge, auth.uid()) then raise exception 'not in this challenge'; end if;
-  if not are_friends(auth.uid(), p_friend) then raise exception 'you can only add friends'; end if;
-  insert into challenge_members (challenge_id, user_id) values (p_challenge, p_friend)
-    on conflict do nothing;
-  insert into activity (challenge_id, user_id, kind, payload)
-    values (p_challenge, p_friend, 'joined', jsonb_build_object('added_by', auth.uid()));
-end $$;
+-- v9: friends are never added to a challenge directly any more (that shared their workouts without
+-- their say-so). Members invite them instead; see "Challenge invites" at the bottom of this file.
+drop function if exists public.add_friend_to_challenge(uuid, uuid);
 
 -- ───────────────────────── Synced data ─────────────────────────
 create table if not exists public.workouts (
@@ -336,7 +330,7 @@ alter table public.app_secrets enable row level security;
 
 -- ───────────────────────── Leaderboard ─────────────────────────
 -- Points:
---   workouts  10 per finished workout (max 2 a day count)
+--   workouts  10 per finished workout with at least one completed set (max 2 a day count)
 --             in 'plan' challenges only workouts from the group plan count
 --   steps     1 per 1,000 steps (max 20 a day) + 5 bonus on days you hit the step goal
 --   streaks   +3 for every active day that follows another active day
@@ -373,6 +367,7 @@ begin
     from workouts wk
     where wk.user_id in (select m.user_id from members m)
       and wk.local_day between c.starts_on and least(c.ends_on, current_date + 1)
+      and wk.sets_done > 0  -- v9: a workout needs at least one completed set to score
     group by wk.user_id, wk.local_day
   ),
   s as (
@@ -453,11 +448,9 @@ end $$;
 -- Only signed-in users may call these (Supabase grants functions to everyone by default).
 revoke execute on function public.create_challenge(text, date, date, boolean, boolean, boolean, boolean, integer, jsonb, text, text, jsonb) from public, anon;
 revoke execute on function public.join_challenge(text) from public, anon;
-revoke execute on function public.add_friend_to_challenge(uuid, uuid) from public, anon;
 revoke execute on function public.challenge_leaderboard(uuid) from public, anon;
 grant execute on function public.create_challenge(text, date, date, boolean, boolean, boolean, boolean, integer, jsonb, text, text, jsonb) to authenticated;
 grant execute on function public.join_challenge(text) to authenticated;
-grant execute on function public.add_friend_to_challenge(uuid, uuid) to authenticated;
 grant execute on function public.challenge_leaderboard(uuid) to authenticated;
 
 -- ───────────────────────── AI coach usage limits (v3) ─────────────────────────
@@ -695,3 +688,73 @@ returns void language sql security definer set search_path = public, pg_catalog 
 $$;
 revoke all on function public.delete_account_data(uuid) from public, anon, authenticated;
 grant execute on function public.delete_account_data(uuid) to service_role;
+
+-- ───────────────────────── v9: challenge invites ─────────────────────────
+-- Joining a challenge shares your challenge-day workouts and steps with its members, so only you can
+-- decide to join: a member invites a friend, and the friend joins only by accepting (or by code).
+create table if not exists public.challenge_invites (
+  challenge_id uuid not null references public.challenges (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,      -- the friend who is invited
+  invited_by uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (challenge_id, user_id)
+);
+alter table public.challenge_invites enable row level security;
+-- the invited friend and the challenge's members can see an invite; creating and accepting go through
+-- the functions below; the friend can decline and the person who sent it can cancel it
+drop policy if exists "invitee and members see invites" on public.challenge_invites;
+create policy "invitee and members see invites" on public.challenge_invites
+  for select to authenticated using (user_id = auth.uid() or public.is_member(challenge_id));
+drop policy if exists "decline or cancel invite" on public.challenge_invites;
+create policy "decline or cancel invite" on public.challenge_invites
+  for delete to authenticated using (user_id = auth.uid() or invited_by = auth.uid());
+revoke insert, update on public.challenge_invites from anon, authenticated;
+
+create or replace function public.invite_friend_to_challenge(p_challenge uuid, p_friend uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not is_member(p_challenge, auth.uid()) then raise exception 'not in this challenge'; end if;
+  if not are_friends(auth.uid(), p_friend) then raise exception 'you can only invite friends'; end if;
+  if is_member(p_challenge, p_friend) then raise exception 'They’re already in this challenge'; end if;
+  if exists (select 1 from challenges where id = p_challenge and ends_on < current_date) then
+    raise exception 'This challenge has finished';
+  end if;
+  insert into challenge_invites (challenge_id, user_id, invited_by) values (p_challenge, p_friend, auth.uid())
+    on conflict do nothing;
+end $$;
+
+-- my open invites, with what I need to decide (I can't read the challenge itself until I join)
+create or replace function public.my_challenge_invites()
+returns table (challenge_id uuid, name text, starts_on date, ends_on date, mode text, description text,
+               invited_by uuid, invited_by_username text, invited_by_name text, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select i.challenge_id, c.name, c.starts_on, c.ends_on, c.mode, c.description,
+         i.invited_by, p.username::text, p.display_name, i.created_at
+  from challenge_invites i
+  join challenges c on c.id = i.challenge_id
+  join profiles p on p.id = i.invited_by
+  where i.user_id = auth.uid() and c.ends_on >= current_date - 1
+  order by i.created_at desc;
+$$;
+
+create or replace function public.accept_challenge_invite(p_challenge uuid) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare v_by uuid;
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  delete from challenge_invites where challenge_id = p_challenge and user_id = auth.uid() returning invited_by into v_by;
+  if v_by is null then raise exception 'This invite is no longer open'; end if;
+  if not is_member(p_challenge, auth.uid()) then
+    insert into challenge_members (challenge_id, user_id) values (p_challenge, auth.uid());
+    insert into activity (challenge_id, user_id, kind, payload)
+      values (p_challenge, auth.uid(), 'joined', jsonb_build_object('invited_by', v_by));
+  end if;
+  return p_challenge;
+end $$;
+
+revoke execute on function public.invite_friend_to_challenge(uuid, uuid) from public, anon;
+revoke execute on function public.my_challenge_invites() from public, anon;
+revoke execute on function public.accept_challenge_invite(uuid) from public, anon;
+grant execute on function public.invite_friend_to_challenge(uuid, uuid) to authenticated;
+grant execute on function public.my_challenge_invites() to authenticated;
+grant execute on function public.accept_challenge_invite(uuid) to authenticated;

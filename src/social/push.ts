@@ -72,6 +72,22 @@ export async function notifyActivity(ids: number[]) {
   }
 }
 
+/** Let a friend know they've been invited to a challenge. Never throws. */
+export async function notifyInvite(challengeId: string, friendId: string) {
+  if (!serverUrl()) return;
+  try {
+    const token = await accessToken();
+    if (!token) return;
+    await fetch(`${serverUrl()}/push/invite`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ challengeId, friendId }),
+    });
+  } catch {
+    // the invite is saved either way — they'll see it on their Friends tab
+  }
+}
+
 /** Keep the service worker registered so notifications still arrive after updates. */
 export async function registerServiceWorker() {
   if (Platform.OS !== 'web' || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;

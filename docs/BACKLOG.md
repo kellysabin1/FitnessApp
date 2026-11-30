@@ -599,6 +599,16 @@ Privacy: eating data is sensitive — needs explicit coverage in REP-6.
 | **Reminders (REP-21)**              | Default **8 pm**, each person can **pick their own time**; email and push each switchable.                                                                                                                                                                                                                                                                                                                              |
 | **Sign-in (REP-13)**                | **Email + password** for now; add Sign in with Apple once the Apple Developer account exists.                                                                                                                                                                                                                                                                                                                           |
 
+### Round 3 (2026-11-30)
+
+- **Adding a friend to a challenge → an invite.** Members can only _invite_ a friend; the friend joins by tapping
+  **Join challenge** on the invite card (Friends tab), which records their `challenge_sharing` consent. Nothing of
+  theirs is shared until then; they can **Decline**. Joining by code also clears an open invite. The old
+  "add directly" function is removed. (People added the old way before this change stay in; they can leave.)
+- **A workout needs at least one completed working set.** _Finish workout_ / _Save workout_ stay disabled until a set
+  is ticked; a past workout left without any set is discarded. The leaderboard ignores workouts with no completed
+  sets and they aren't posted to challenge feeds.
+
 ### Still open
 
 - **Task points:** how many points is one completed daily task worth? _(Proposal: 2 points per task per day — so 3 tasks = up to 6/day, less than a workout's 10.)_

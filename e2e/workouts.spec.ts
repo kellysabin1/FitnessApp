@@ -68,3 +68,29 @@ test('exercise picker finds single-leg moves and saves custom exercises', async 
   await page.getByText('Save to my exercises').click();
   await expect.poll(async () => (await store()).customExercises.map((e: any) => e.name)).toContain('Monster Walk');
 });
+
+test('a workout needs a completed set before it can be finished', async ({ page, seed, store }) => {
+  await seed({}, '/train');
+  await page.getByText('Start empty workout').click();
+  await expect(page.getByText('Tick off at least one set to finish', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Finish workout' })).toBeDisabled();
+  await page.getByText('Add exercise').click();
+  await page.getByPlaceholder('Search exercises or muscles').fill('hip thrust');
+  await page.getByText('Hip Thrust', { exact: true }).first().click();
+  await page.getByText('Add 1 exercise').click();
+  await page.getByLabel('Mark set done').filter({ visible: true }).first().click();
+  await expect(page.getByText('Tick off at least one set to finish', { exact: false })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Finish workout' }).click();
+  await page.getByText('Save workout').click();
+  await expect.poll(async () => (await store()).workouts[0]?.finishedAt).toBeTruthy();
+});
+
+test('leaving a past workout without any sets discards it', async ({ page, seed, store }) => {
+  await seed({ workouts: [hipThrusts('Older session', 3)] }, '/train');
+  await page.getByText('Log a past workout').click();
+  await page.getByText('Add exercises & sets').click();
+  await expect(page.getByText('leaving without one discards this workout', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save workout' })).toBeDisabled();
+  await page.goBack();
+  await expect.poll(async () => (await store()).workouts.map((w: any) => w.title)).toEqual(['Older session']);
+});
