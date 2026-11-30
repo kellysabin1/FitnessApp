@@ -132,7 +132,7 @@ Postgres Row-Level Security (RLS). The **service-role key** (bypasses RLS) exist
 - Challenges can't be edited after creation (no `UPDATE` grant). Nudges must name a member and are limited to one
   per person an hour (`nudge_ok` in the feed insert policy). Wrong invite codes are limited to 10 an hour
   (`join_failures`).
-- **Tests:** `supabase/rls_test.sql` — 76 assertions (`npm run test:db`) (cross-user write attempts, visibility, invite codes,
+- **Tests:** `supabase/rls_test.sql` — 77 assertions (`npm run test:db`) (cross-user write attempts, visibility, invite codes,
   scoring incl. plan-only mode and streaks, anon access). Run against local Postgres 16 with a mocked
   `auth.uid()`; also run as an upgrade test from the previous schema version.
 

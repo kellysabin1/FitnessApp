@@ -87,7 +87,7 @@ entry; reminders email+push each toggleable; AI coach is invite-only (`profiles.
 - **Server** (`server/`, Render service **rep-coach**, `https://rep-coach.onrender.com`): Express 5 on Node 22,
   TS → ESM (imports end in `.js`), Zod, `@anthropic-ai/sdk` (`beta.messages.parse` + `betaZodOutputFormat`,
   model from `COACH_MODEL`, server-side fallback beta), web-push, Supabase service-role client.
-- **Database:** Supabase Postgres + Auth. `supabase/schema.sql` is **idempotent and is the migration** (v1–v10
+- **Database:** Supabase Postgres + Auth. `supabase/schema.sql` is **idempotent and is the migration** (v1–v11
   appended in order). `supabase/jobs.sql` = pg_cron jobs (reminders every 15 min, uptime every 5 min,
   retention daily). RLS on every table.
 - **Web app** (Render static site **rep-app**): `npx expo export --platform web` → `dist/`, security headers
@@ -165,15 +165,15 @@ from then on unticked sets don't count.
 Note: if this session starts on the "Default" environment, Supabase's API is unreachable — move it to
 **FitnessApp** (`switch_environment`) before touching the live database.
 
-Next, in the owner's agreed order:
+Next, in the owner's agreed order (2026-11-30, see BACKLOG "Round 4"): gender, tutorial, built-in challenges,
+drop/supersets and the data-heavy Progress page are **done**. Remaining from her list:
 
-1. **REP-4** email verification + CAPTCHA + **email reminders** — needs a free **Resend** account (owner signs
-   up; `RESEND_API_KEY` + `REMINDER_FROM` go in Render `rep-coach` env; Supabase custom SMTP). Email reminder
-   sending is already built in `server/src/reminders.ts`.
+1. **REP-27** more coach features — waiting on the owner's wish list.
 2. **REP-8** CI (GitHub Actions running the commands in §4) + branch protection.
-3. **REP-27** more coach features — waiting on the owner's wish list.
-4. Later/blocked: REP-12 staging, REP-26 Apple Health import (needs the $99 Apple Developer account + native
-   build), REP-28 meals (needs design), REP-22 meal reminders.
+3. Later: **REP-4** email verification + CAPTCHA + email reminders (needs a free **Resend** account — owner signs up;
+   `RESEND_API_KEY` + `REMINDER_FROM` in Render `rep-coach` env; sending is already built in `server/src/reminders.ts`),
+   REP-12 staging, REP-26 Apple Health import ($99 Apple Developer account + native build), REP-28 meals, REP-22 meal
+   reminders. Built-in challenges can grow (owner: "we can build on this").
 
 Open owner to-dos (remind her): lawyer review before public launch; consider an LLC; tonight's checks of
 voice logging and reminders on her iPhone (does the mic appear in the home-screen app?).

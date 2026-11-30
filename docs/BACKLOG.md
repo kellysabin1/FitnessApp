@@ -617,6 +617,27 @@ Privacy: eating data is sensitive — needs explicit coverage in REP-6.
   failed coach calls don't use up the daily allowance and voice parsing has its own · reminder emails escape
   workout names · "Up next" in reminders matches the app · the You tab warns when push reminders can't arrive.
 
+### Round 4 (2026-11-30)
+
+- **Priorities** (owner's list): gender in setup → tutorial → built-in challenges → drop/supersets → Progress page.
+  Email (REP-4: verification, CAPTCHA, email reminders) moved to **later**.
+- **Gender** is optional (Female / Male / Non-binary-other / Prefer not to say), asked in onboarding and You → Profile;
+  the coach already uses it.
+- **Tutorial:** "How rep. works", 6 screens; offered on Today until seen, always in You → Help.
+- **Built-in challenges:** rep.'s own versions of popular programs — _75-day discipline_ (strict: 2 workouts, a
+  gallon of water, diet, 10 pages, progress photo), _75-day balance_ (sustainable), _30-day 10K steps_. Daily goals
+  raised from 3 to 6 (still +2 points each). Each challenge shows a daily-goals tracker (a dot per day, perfect days,
+  streak, hit rate). No branded program names.
+- **Set types:** tap a set number to cycle working → warm-up (W) → drop (D) → to failure (F). Drop sets and sets to
+  failure count toward volume and sets; drop sets aren't compared with last time. Exercises can be linked as
+  supersets.
+- **Progress page** ("as many visualizations as possible"): week/month comparison tiles, training calendar heatmap,
+  streaks, workouts/volume/sets/session length per week, estimated-1RM curves per lift with PR markers, PRs per
+  month, body-area mix, rep ranges, set types, "not trained lately", most-done exercises, weekday and time-of-day
+  rhythm with best-feeling time, how workouts felt, steps with 7-day average and weekday averages, weight trend with
+  weekly rate and distance to goal, waist/hips/body fat, all-time records. Every chart is tappable and can switch to a
+  table of numbers. One period filter (4W/12W/6M/1Y) for everything below it.
+
 ### Still open
 
 - **Task points:** how many points is one completed daily task worth? _(Proposal: 2 points per task per day — so 3 tasks = up to 6/day, less than a workout's 10.)_
