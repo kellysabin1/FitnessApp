@@ -3,7 +3,7 @@
 Everything a new Claude Code session needs to keep building **rep.** exactly the way it has been built so
 far. Read this first, then `docs/ARCHITECTURE.md`, `docs/BACKLOG.md` and `docs/PRIVACY.md`.
 
-_Last updated: 2026-11-30 (after "Log a set by voice", commit `82724a2`)._
+_Last updated: 2026-11-30 (after the code review fixes: challenge invites, "a workout needs a set", commit `80626f0`)._
 
 ---
 
@@ -87,7 +87,7 @@ entry; reminders email+push each toggleable; AI coach is invite-only (`profiles.
 - **Server** (`server/`, Render service **rep-coach**, `https://rep-coach.onrender.com`): Express 5 on Node 22,
   TS → ESM (imports end in `.js`), Zod, `@anthropic-ai/sdk` (`beta.messages.parse` + `betaZodOutputFormat`,
   model from `COACH_MODEL`, server-side fallback beta), web-push, Supabase service-role client.
-- **Database:** Supabase Postgres + Auth. `supabase/schema.sql` is **idempotent and is the migration** (v1–v8
+- **Database:** Supabase Postgres + Auth. `supabase/schema.sql` is **idempotent and is the migration** (v1–v10
   appended in order). `supabase/jobs.sql` = pg_cron jobs (reminders every 15 min, uptime every 5 min,
   retention daily). RLS on every table.
 - **Web app** (Render static site **rep-app**): `npx expo export --platform web` → `dist/`, security headers
@@ -156,7 +156,14 @@ ANTHROPIC_API_KEY=x npx tsx src/index.ts` — AI routes reaching "invalid Anthro
 
 ## 8. Where things stand / what's next
 
-Done: REP-1–3, 5–7, 9–11, 13–25 (see `docs/BACKLOG.md`), splits/targets, reminders (push), voice logging.
+Done: REP-1–3, 5–7, 9–11, 13–25 (see `docs/BACKLOG.md`), splits/targets, reminders (push), voice logging, and the
+2026-11-30 code review (BACKLOG "Product decisions → Round 3"): friends are **invited** to challenges (never added),
+a workout needs **at least one ticked working set** to finish/score, plus the privacy/bug/UX fixes listed there.
+On that day 12 existing workouts whose sets had numbers but no ticks were backfilled as done (owner's decision);
+from then on unticked sets don't count.
+
+Note: if this session starts on the "Default" environment, Supabase's API is unreachable — move it to
+**FitnessApp** (`switch_environment`) before touching the live database.
 
 Next, in the owner's agreed order:
 
