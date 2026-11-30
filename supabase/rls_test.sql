@@ -146,8 +146,8 @@ select :'tasks';
 select invite_friend_to_challenge(:'tch', :'B');
 select pg_temp.as_user(:'B'); select accept_challenge_invite(:'tch') is not null;
 select pg_temp.as_user(:'A');
-\echo '--- T38 four tasks / overlong task (expect 2 ERRORs):'
-select create_challenge('Too many', current_date, current_date + 6, true, true, true, true, 8000, '[]', 'any', null, '["a","b","c","d"]');
+\echo '--- T38 seven tasks / overlong task (expect 2 ERRORs):'
+select create_challenge('Too many', current_date, current_date + 6, true, true, true, true, 8000, '[]', 'any', null, '["a","b","c","d","e","f","g"]');
 select create_challenge('Too long', current_date, current_date + 6, true, true, true, true, 8000, '[]', 'any', null, jsonb_build_array(repeat('x', 61)));
 \echo '--- T39 tick tasks today (expect 2 rows); task 3 does not exist / 5 days ago / for someone else (expect 3 ERRORs):'
 insert into task_checks(challenge_id, user_id, day, task_index) values (:'tch', :'A', current_date, 0), (:'tch', :'A', current_date, 1);
@@ -294,6 +294,16 @@ select bump_coach_usage(:'A', 'parse', 2);
 \echo '--- T75 users cannot refund usage (expect permission ERROR):'
 reset role; set role authenticated; select pg_temp.as_user(:'A');
 select refund_coach_usage(:'A', 'chat');
+
+-- ───── v11: built-in challenges ─────
+reset role; set role authenticated;
+\echo '--- T76 a challenge with 6 daily tasks; the 6th can be ticked (expect 6, then 1):'
+select pg_temp.as_user(:'A');
+select id as bch, jsonb_array_length(tasks) as ntasks from create_challenge('Seventy-five', current_date, current_date + 74, true, false, true, false, 8000, '[]', 'any', null,
+  '["Two workouts","Water","Read","Diet","Photo","Stretch"]') \gset
+select :'ntasks';
+insert into task_checks(challenge_id, user_id, day, task_index) values (:'bch', :'A', current_date, 5);
+select count(*) from task_checks where challenge_id = :'bch';
 
 -- ───── v8: privacy, consent, monitoring, account deletion ─────
 reset role; set role authenticated;

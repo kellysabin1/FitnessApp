@@ -180,7 +180,7 @@ begin
   select coalesce(jsonb_agg(trim(t)), '[]'::jsonb) into v_tasks
   from jsonb_array_elements_text(coalesce(p_tasks, '[]'::jsonb)) t
   where trim(t) <> '';
-  if jsonb_array_length(v_tasks) > 3 then raise exception 'Up to 3 daily tasks per challenge'; end if;
+  if jsonb_array_length(v_tasks) > 6 then raise exception 'Up to 6 daily tasks per challenge'; end if;
   if exists (select 1 from jsonb_array_elements_text(v_tasks) t where char_length(t) > 60) then
     raise exception 'Keep each daily task under 60 characters';
   end if;
@@ -825,3 +825,15 @@ create policy "members post to feed" on public.activity
   for insert to authenticated
   with check (user_id = auth.uid() and public.is_member(challenge_id) and kind in ('workout', 'steps', 'nudge')
               and (kind <> 'nudge' or public.nudge_ok(challenge_id, payload)));
+
+-- ───────────────────────── v11: built-in challenges ─────────────────────────
+-- Popular day-by-day programs have 4–5 daily rules, so a challenge can now have up to 6 daily tasks.
+alter table public.challenges drop constraint if exists challenges_tasks_max3;
+do $$ begin
+  alter table public.challenges add constraint challenges_tasks_max6
+    check (jsonb_typeof(tasks) = 'array' and jsonb_array_length(tasks) <= 6);
+exception when duplicate_object then null; end $$;
+alter table public.task_checks drop constraint if exists task_checks_task_index_check;
+do $$ begin
+  alter table public.task_checks add constraint task_checks_task_index_max6 check (task_index between 0 and 5);
+exception when duplicate_object then null; end $$;

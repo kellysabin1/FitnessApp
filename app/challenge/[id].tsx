@@ -22,6 +22,7 @@ import {
 } from '@/src/social/api';
 import { notifyActivity, notifyInvite } from '@/src/social/push';
 import { DailyTasks } from '@/src/social/DailyTasks';
+import { TaskTracker } from '@/src/social/TaskTracker';
 import { Person } from '@/src/social/Person';
 import { shareInvite } from '@/src/social/share';
 import { healthForDate, todayKey, useStore } from '@/src/store';
@@ -44,6 +45,7 @@ export default function ChallengeScreen() {
   const [err, setErr] = useState<string | null>(null);
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [showRules, setShowRules] = useState(false);
+  const [ticks, setTicks] = useState(0);
 
   const load = useCallback(() => {
     if (!id) return;
@@ -285,9 +287,20 @@ export default function ChallengeScreen() {
         {/* Daily tasks */}
         {c.tasks?.length && running ? (
           <>
-            <SectionHeader title="Today’s tasks" />
-            <DailyTasks c={c} onChanged={load} />
+            <SectionHeader title="Today’s goals" />
+            <DailyTasks
+              c={c}
+              onChanged={() => {
+                setTicks((n) => n + 1);
+                load();
+              }}
+            />
           </>
+        ) : null}
+        {c.tasks?.length && today >= c.starts_on ? (
+          <View style={{ marginTop: space(3) }}>
+            <TaskTracker c={c} version={ticks} />
+          </View>
         ) : null}
 
         {/* Steps */}

@@ -285,7 +285,9 @@ http
         }
         return send(
           200,
-          db.checks.filter((c) => c.user_id === eq('user_id') && c.day === eq('day')).map((c) => ({ task_index: c.task_index })),
+          db.checks
+            .filter((c) => c.user_id === eq('user_id') && (!url.searchParams.get('day') || c.day === eq('day')))
+            .map((c) => ({ day: c.day, task_index: c.task_index })),
         );
       }
       if (table === 'consents') {

@@ -1,6 +1,6 @@
 import { expect, mockState, test } from './support/fixtures';
 
-test('challenge setup: custom length, group plan rules and daily tasks (max 3)', async ({ page, seed }) => {
+test('challenge setup: custom length, group plan rules and daily goals (max 6)', async ({ page, seed }) => {
   await seed({}, '/challenge-new');
   await page.getByPlaceholder('e.g. November lift club').fill('Booty bootcamp');
   await page.getByText('Custom', { exact: true }).click();
@@ -16,12 +16,13 @@ test('challenge setup: custom length, group plan rules and daily tasks (max 3)',
   await page.getByText('Any workout', { exact: true }).click();
   await expect(page.getByText('Plan bonus')).toBeVisible();
 
-  await page.getByText('Drink 3 L water').click();
-  await page.getByText('Stretch 10 min').click();
+  for (const t of ['Drink 3 L water', 'Stretch 10 min', 'Walk outside 20 min', '8 hours of sleep', 'No added sugar']) {
+    await page.getByText(t, { exact: true }).click();
+  }
   await page.getByPlaceholder('Write your own').fill('Journal 5 min');
   await page.getByText('Add', { exact: true }).click();
-  await expect(page.getByText('That’s the max of 3')).toBeVisible();
-  await expect(page.locator('text=/^• /')).toHaveCount(3);
+  await expect(page.getByText('That’s the max of 6')).toBeVisible();
+  await expect(page.locator('text=/^• /')).toHaveCount(6);
 });
 
 test('challenge page: tick a daily task and see it in the points breakdown', async ({ page, seed }) => {
@@ -72,4 +73,31 @@ test('a wrong invite code says so instead of opening a blank challenge', async (
   await page.locator('input').filter({ visible: true }).first().fill('ZZZZZZ');
   await page.getByText('Join challenge', { exact: true }).filter({ visible: true }).last().click();
   await expect(page.getByText('No challenge with that code', { exact: false })).toBeVisible();
+});
+
+test('built-in challenges fill in the form, and stay editable', async ({ page, seed }) => {
+  await seed({}, '/challenge-new');
+  await page.getByText('75-day discipline · Hard').click();
+  await expect(page.getByPlaceholder('e.g. November lift club')).toHaveValue('75-day discipline');
+  await expect(page.locator('text=/^• /')).toHaveCount(5);
+  await expect(page.getByText('• Drink a gallon (3.8 L) of water')).toBeVisible();
+  await expect(page.locator('input[inputmode="numeric"]').first()).toHaveValue('75');
+  await page.getByText('30-day 10K steps · Easy').click();
+  await expect(page.getByPlaceholder('e.g. November lift club')).toHaveValue('30-day 10K steps');
+  await expect(page.locator('text=/^• /')).toHaveCount(3);
+  await expect(page.getByText('Daily step goal')).toBeVisible();
+  await page.getByText('75-day balance · Medium').click();
+  await expect(page.locator('text=/^• /')).toHaveCount(4);
+  await page.getByLabel('Remove Read 10 pages').click();
+  await expect(page.locator('text=/^• /')).toHaveCount(3);
+});
+
+test('the daily-goals tracker counts ticked goals', async ({ page, seed }) => {
+  await seed({}, '/challenge/c1');
+  await expect(page.getByText('Your daily goals')).toBeVisible();
+  await expect(page.getByText('0/2', { exact: true })).toBeVisible();
+  await page.getByLabel('Drink 3 L water').click();
+  await page.getByLabel('Stretch 10 min').click();
+  await expect(page.getByText('2/2', { exact: true })).toBeVisible();
+  await expect(page.getByText('100%', { exact: true })).toBeVisible();
 });

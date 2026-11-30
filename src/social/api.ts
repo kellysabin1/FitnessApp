@@ -435,7 +435,7 @@ export interface Challenge {
   mode: ChallengeMode;
   /** optional goal / house rules from the creator */
   description?: string | null;
-  /** up to 3 daily tasks everyone ticks off (2 points each) */
+  /** up to 6 daily tasks everyone ticks off (2 points each) */
   tasks: string[];
 }
 
@@ -701,6 +701,8 @@ export async function runningPlanItems(day: string): Promise<{ challenge: string
 // ─────────────── Daily challenge tasks ───────────────
 
 export const TASK_POINTS = 2;
+/** Most daily tasks a challenge can have (the database allows the same). */
+export const MAX_TASKS = 6;
 export const TASK_EXAMPLES = [
   'Drink 3 L water',
   'Stretch 10 min',
@@ -722,6 +724,22 @@ export async function myTaskChecks(challengeId: string, day: string): Promise<nu
     .eq('day', day);
   if (error) throw new Error(friendly(error));
   return (data ?? []).map((r: { task_index: number }) => r.task_index);
+}
+
+/** Every task I've ticked in a challenge: day → how many. For the daily-goals tracker. */
+export async function myTaskHistory(challengeId: string): Promise<Record<string, number>> {
+  const me = useStore.getState().account?.userId;
+  if (!me) return {};
+  const { data, error } = await requireSb()
+    .from('task_checks')
+    .select('day, task_index')
+    .eq('challenge_id', challengeId)
+    .eq('user_id', me)
+    .limit(1000);
+  if (error) throw new Error(friendly(error));
+  const out: Record<string, number> = {};
+  for (const r of (data ?? []) as { day: string }[]) out[r.day] = (out[r.day] ?? 0) + 1;
+  return out;
 }
 
 export async function setTaskDone(challengeId: string, index: number, day: string, done: boolean) {

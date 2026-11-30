@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Body, Button, Chip, Field, Icon, IconName, Row, Screen } from '@/src/components/ui';
-import { type ChallengeMode, createChallenge, type PlanItem, TASK_EXAMPLES, TASK_POINTS } from '@/src/social/api';
+import { type ChallengeMode, createChallenge, MAX_TASKS, type PlanItem, TASK_EXAMPLES, TASK_POINTS } from '@/src/social/api';
+import { BUILT_IN_CHALLENGES, type BuiltInChallenge } from '@/src/social/builtins';
 import { PlanBuilder } from '@/src/social/PlanBuilder';
 import { todayKey } from '@/src/store';
 import { colors, fonts, radius, space } from '@/src/theme';
@@ -34,6 +35,22 @@ export default function NewChallenge() {
   const [plan, setPlan] = useState<PlanItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+
+  /** Fill the form from a built-in challenge — everything stays editable. */
+  const applyBuiltIn = (b: BuiltInChallenge) => {
+    setPicked(b.key);
+    setName(b.name);
+    setDescription(b.description);
+    setMode('any');
+    setTasks(b.tasks.slice(0, MAX_TASKS));
+    if (LENGTHS.some((l) => l.days === b.days)) {
+      setDays(b.days);
+      setCustomDays(null);
+    } else setCustomDays(String(b.days));
+    setScoring((x) => ({ ...x, ...b.scoring }));
+    setStepGoal(String(b.stepGoal));
+  };
 
   const startDate = (() => {
     const d = start === 'monday' ? nextMonday() : new Date();
@@ -89,6 +106,23 @@ export default function NewChallenge() {
 
   return (
     <Screen padTop={false} contentStyle={{ gap: space(6), paddingBottom: space(16) }}>
+      <View style={{ gap: space(2) }}>
+        <Text style={label}>Start from a built-in challenge (optional)</Text>
+        {BUILT_IN_CHALLENGES.map((b) => (
+          <ModeCard
+            key={b.key}
+            icon="trophy-outline"
+            title={`${b.name} · ${b.level}`}
+            text={`${b.blurb} ${b.days} days · ${b.tasks.length} daily goals.`}
+            active={picked === b.key}
+            onPress={() => applyBuiltIn(b)}
+          />
+        ))}
+        <Body muted style={{ fontSize: 12 }}>
+          Picking one fills in everything below — change anything you like.
+        </Body>
+      </View>
+
       <Field label="Challenge name" value={name} onChangeText={setName} placeholder="e.g. November lift club" />
 
       <Field
@@ -123,7 +157,7 @@ export default function NewChallenge() {
       </View>
 
       <View style={{ gap: space(2) }}>
-        <Text style={label}>Add daily tasks? (optional, up to 3)</Text>
+        <Text style={label}>{`Daily goals (optional, up to ${MAX_TASKS})`}</Text>
         <Body muted style={{ fontSize: 13 }}>
           Small habits everyone ticks off each day — +{TASK_POINTS} points each.
         </Body>
@@ -135,11 +169,11 @@ export default function NewChallenge() {
             </Pressable>
           </Row>
         ))}
-        {tasks.length < 3 ? (
+        {tasks.length < MAX_TASKS ? (
           <>
             <Row gap={2} style={{ flexWrap: 'wrap' }}>
               {TASK_EXAMPLES.filter((e) => !tasks.includes(e)).map((e) => (
-                <Chip key={e} icon="add" label={e} onPress={() => setTasks((x) => (x.length < 3 ? [...x, e] : x))} />
+                <Chip key={e} icon="add" label={e} onPress={() => setTasks((x) => (x.length < MAX_TASKS ? [...x, e] : x))} />
               ))}
             </Row>
             <Row gap={2}>
@@ -149,7 +183,7 @@ export default function NewChallenge() {
                 title="Add"
                 disabled={!taskText.trim() || tasks.some((t) => t.toLowerCase() === taskText.trim().toLowerCase())}
                 onPress={() => {
-                  setTasks((x) => (x.length < 3 ? [...x, taskText.trim()] : x));
+                  setTasks((x) => (x.length < MAX_TASKS ? [...x, taskText.trim()] : x));
                   setTaskText('');
                 }}
               />
@@ -157,7 +191,7 @@ export default function NewChallenge() {
           </>
         ) : (
           <Body muted style={{ fontSize: 12 }}>
-            That’s the max of 3 — remove one to swap it.
+            {`That’s the max of ${MAX_TASKS} — remove one to swap it.`}
           </Body>
         )}
       </View>
