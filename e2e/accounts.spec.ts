@@ -38,6 +38,8 @@ test.describe('accounts', () => {
     expect(s.body).toHaveLength(1);
     expect(s.body[0].weightKg).toBe(64.5);
     expect(s.customExercises.some((e: any) => e.name === 'Banded Walk')).toBe(true);
+    // steps come back too
+    expect(Object.values(s.health).some((d: any) => d.steps === 6543)).toBe(true);
   });
 
   test('a different person on the same phone starts clean', async ({ page, store }) => {

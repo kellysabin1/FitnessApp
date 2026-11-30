@@ -11,6 +11,8 @@ export const LIMITS = {
   perMinutePerIp: num(process.env.RATE_LIMIT_PER_MINUTE, 120),
   dailyChats: num(process.env.COACH_DAILY_CHATS, 30),
   dailyPlans: num(process.env.COACH_DAILY_PLANS, 5),
+  /** voice-log sentences the AI reads (a separate allowance, so it never eats coach messages) */
+  dailyParses: num(process.env.COACH_DAILY_PARSES, 100),
 };
 
 /** Seconds until the daily counters reset (midnight UTC). */
@@ -39,8 +41,8 @@ export function ipRateLimit(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-export type CoachKind = 'chat' | 'plan';
-const limitFor = (kind: CoachKind) => (kind === 'chat' ? LIMITS.dailyChats : LIMITS.dailyPlans);
+export type CoachKind = 'chat' | 'plan' | 'parse';
+const limitFor = (kind: CoachKind) => (kind === 'chat' ? LIMITS.dailyChats : kind === 'plan' ? LIMITS.dailyPlans : LIMITS.dailyParses);
 
 /** Count one coach use for a signed-in person. Returns false when today's limit is reached. */
 export async function takeUserQuota(userId: string, kind: CoachKind): Promise<boolean> {
@@ -49,13 +51,23 @@ export async function takeUserQuota(userId: string, kind: CoachKind): Promise<bo
   return data !== null;
 }
 
+/** Give one use back when the AI call failed. Best effort. */
+export async function refundUserQuota(userId: string, kind: CoachKind) {
+  await db()
+    .rpc('refund_coach_usage', { p_user: userId, p_kind: kind })
+    .then(
+      () => {},
+      () => {},
+    );
+}
+
 // ── legacy coach-password callers: per-IP daily counters in memory ──
-const legacy = new Map<string, { day: string; chat: number; plan: number }>();
+const legacy = new Map<string, { day: string; chat: number; plan: number; parse: number }>();
 export function takeLegacyQuota(ip: string, kind: CoachKind): boolean {
   const day = new Date().toISOString().slice(0, 10);
   let e = legacy.get(ip);
   if (!e || e.day !== day) {
-    e = { day, chat: 0, plan: 0 };
+    e = { day, chat: 0, plan: 0, parse: 0 };
     legacy.set(ip, e);
   }
   if (e[kind] >= limitFor(kind)) return false;
@@ -70,6 +82,8 @@ export function sendDailyLimit(res: Response, kind: CoachKind) {
     error:
       kind === 'chat'
         ? `You've used today's ${LIMITS.dailyChats} coach messages — back tomorrow.`
-        : `You've built ${LIMITS.dailyPlans} plan${LIMITS.dailyPlans === 1 ? '' : 's'} today — back tomorrow.`,
+        : kind === 'parse'
+          ? 'Voice logging has read a lot of sentences today — type the numbers in for now, or try again tomorrow.'
+          : `You've built ${LIMITS.dailyPlans} plan${LIMITS.dailyPlans === 1 ? '' : 's'} today — back tomorrow.`,
   });
 }

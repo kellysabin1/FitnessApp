@@ -1,5 +1,5 @@
 import { type NativeStackNavigationProp, router, Stack, useLocalSearchParams, useNavigation } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Body, Button, Card, Eyebrow, Icon, Row, Screen, tap } from '@/src/components/ui';
 import { CATEGORY_LABEL } from '@/src/exercises';
@@ -7,6 +7,7 @@ import { When, WhenPicker } from '@/src/components/WhenPicker';
 import { beats, previousSession, setsDone, whenLabel, workoutDurationMin } from '@/src/stats';
 import { displayWeight, inputToKg, kgToInput, Units, weightLabel } from '@/src/units';
 import { afterWorkoutSaved } from '@/src/social/after';
+import { removeWorkoutPosts } from '@/src/social/api';
 import { SetEntry, useStore, WorkoutExercise } from '@/src/store';
 import { colors, fonts, radius, space } from '@/src/theme';
 import { Dictate } from '@/src/components/VoiceButton';
@@ -27,14 +28,18 @@ export default function WorkoutScreen() {
   const elapsed = useElapsed(w?.startedAt, w?.finishedAt);
 
   // A past workout only counts once it has a completed set: leaving one without any discards it
-  // (otherwise an empty "workout" would sit in your history and score challenge points).
+  // (otherwise an empty "workout" would sit in your history and score challenge points). Leaving one
+  // that has sets with Back instead of Save still saves and shares it.
+  const saved = useRef(false);
   const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
   useEffect(() => {
     // 'removed' fires only when the screen really closes (not on a dev-mode remount)
     const unsubscribe = navigation.addListener('removed', () => {
-      if (!logged) return;
+      if (!logged || saved.current) return;
       const cur = useStore.getState().workouts.find((x) => x.id === id);
-      if (cur?.finishedAt && setsDone(cur) === 0) useStore.getState().deleteWorkout(cur.id);
+      if (!cur?.finishedAt) return;
+      if (setsDone(cur) === 0) useStore.getState().deleteWorkout(cur.id);
+      else afterWorkoutSaved(cur.id, { announce: true });
     });
     // the event arrives after this cleanup runs, so unsubscribe a moment later
     return () => queueMicrotask(unsubscribe);
@@ -64,7 +69,9 @@ export default function WorkoutScreen() {
 
   const confirmDelete = () => {
     const doDelete = () => {
+      saved.current = true; // nothing left to save or discard
       deleteWorkout(w.id);
+      removeWorkoutPosts(w.id).catch(() => {});
       router.back();
     };
     if (Platform.OS === 'web') {
@@ -186,6 +193,7 @@ export default function WorkoutScreen() {
             disabled={!hasSet}
             onPress={() => {
               // logged-after-the-fact workouts get announced to challenges; edits to old ones just sync
+              saved.current = true;
               afterWorkoutSaved(w.id, { announce: !!logged });
               router.back();
             }}

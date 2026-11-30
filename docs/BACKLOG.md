@@ -608,6 +608,14 @@ Privacy: eating data is sensitive — needs explicit coverage in REP-6.
 - **A workout needs at least one completed working set.** _Finish workout_ / _Save workout_ stay disabled until a set
   is ticked; a past workout left without any set is discarded. The leaderboard ignores workouts with no completed
   sets and they aren't posted to challenge feeds.
+- **Code-review fixes (same branch):** nudges only to challenge members, one an hour per person · challenges can't
+  be edited after creation · invite codes limited to 10 wrong tries an hour · signing out turns off that phone's
+  notifications · streaks follow each person's own day · members score from the day they joined · one workout in
+  progress at a time (an empty one is dropped, one with sets is saved) · voice Undo only removes what it added,
+  voice ignores workouts left open 6+ hours, understands "one-arm", "5k", meters, walked/rowed/biked · steps come
+  back on a new phone · deleting a workout removes its feed posts · a past workout left with Back is still shared ·
+  failed coach calls don't use up the daily allowance and voice parsing has its own · reminder emails escape
+  workout names · "Up next" in reminders matches the app · the You tab warns when push reminders can't arrive.
 
 ### Still open
 

@@ -70,13 +70,15 @@ export function wordsToNumbers(text: string): string {
 
 const NUM = '(\\d+(?:\\.\\d+)?)';
 const FILLER =
-  /\b(i|i've|ive|i'm|im|just|did|do|done|finished|completed|log|logged|add|added|please|another|more|one|a|an|set|sets|of|with|at|for|on|the|my|then|and|rep|reps|repetitions|times|x|by|pounds?|lbs?|kgs?|kilos?|kilograms?|minutes?|mins?|seconds?|secs?|miles?|mi|km|kilometers?|kilometres?|each|side|per|weight|in|about|around|warm|up|warmup|warm-up|it|was|that|so|got|went|today|just now)\b/g;
+  /\b(i|i've|ive|i'm|im|just|did|do|done|finished|completed|log|logged|add|added|please|another|more|one|a|an|set|sets|of|with|at|for|on|the|my|then|and|rep|reps|repetitions|times|x|by|pounds?|lbs?|kgs?|kilos?|kilograms?|minutes?|mins?|seconds?|secs?|miles?|mi|km|kilometers?|kilometres?|meters?|metres?|each|side|per|weight|in|about|around|warm|up|warmup|warm-up|it|was|that|so|got|went|today|just now)\b/g;
 
 /** Read a sentence about a set. Returns null if there's no exercise or no numbers to log. */
 export function parseLog(input: string, defaultUnit: 'lb' | 'kg' = 'lb'): ParsedLog | null {
+  // "one arm row" / "one-legged deadlift" name the exercise — they aren't a count
+  const named = input.toLowerCase().replace(/\b(one|1)[\s-](arm|leg)(ed)?\b/g, 'single-$2');
   let t =
     ' ' +
-    wordsToNumbers(input.toLowerCase())
+    wordsToNumbers(named)
       .replace(/[’']/g, "'")
       .replace(/[,;!?]/g, ' ')
       .replace(/\.(?!\d)/g, ' ') +
@@ -120,8 +122,11 @@ export function parseLog(input: string, defaultUnit: 'lb' | 'kg' = 'lb'): Parsed
   if (m) r.seconds = Math.round(+m[1] * 60);
   m = take(new RegExp(`${NUM}\\s*(seconds?|secs?)\\b`));
   if (m) r.seconds = (r.seconds ?? 0) + Math.round(+m[1]);
-  m = take(new RegExp(`${NUM}\\s*(miles?|mi|km|kilometers?|kilometres?)\\b`));
+  m = take(new RegExp(`${NUM}\\s*(miles?|mi|km|k|kilometers?|kilometres?)\\b`));
   if (m) r.distance = { value: +m[1], unit: /^k/.test(m[2]) ? 'km' : 'mi' };
+  // "2000 meters" (rowing, swimming) → km
+  m = take(new RegExp(`${NUM}\\s*(m|meters?|metres?)\\b`));
+  if (m && !r.distance) r.distance = { value: +m[1] / 1000, unit: 'km' };
   // "4 sets" on its own, "a set", "two more sets"
   m = take(new RegExp(`\\b${NUM}\\s*(?:more\\s*)?sets?\\b`));
   if (m) r.sets = +m[1];
@@ -183,13 +188,21 @@ const ALIASES: Record<string, string> = {
   ran: 'Run',
   running: 'Run',
   jog: 'Run',
+  jogged: 'Run',
+  jogging: 'Run',
   walk: 'Outdoor Walk',
+  walked: 'Outdoor Walk',
   walking: 'Outdoor Walk',
   bike: 'Zone 2 Cycling',
+  biked: 'Zone 2 Cycling',
+  rode: 'Zone 2 Cycling',
+  cycled: 'Zone 2 Cycling',
   cycling: 'Zone 2 Cycling',
   stairs: 'Stairmaster',
   stairmaster: 'Stairmaster',
   rower: 'Rowing',
+  rowed: 'Rowing',
+  rowing: 'Rowing',
 };
 
 const norm = (s: string) =>

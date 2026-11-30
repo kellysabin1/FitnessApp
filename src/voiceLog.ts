@@ -30,6 +30,9 @@ interface AiParsed {
 }
 
 const MI_KM = 1.609344;
+/** A workout "in progress" that started longer ago than this was forgotten — voice starts a fresh one. */
+const STALE_MS = 6 * 3600e3;
+const liveWorkout = (ws: Workout[]) => ws.find((w) => !w.finishedAt && Date.now() - +new Date(w.startedAt) < STALE_MS);
 
 function names(active?: Workout) {
   const st = useStore.getState();
@@ -46,7 +49,7 @@ function names(active?: Workout) {
 export async function understand(text: string): Promise<{ parsed: ParsedLog; exercise: string } | { error: string }> {
   const st = useStore.getState();
   const unit = st.units === 'us' ? 'lb' : 'kg';
-  const active = st.workouts.find((w) => !w.finishedAt);
+  const active = liveWorkout(st.workouts);
   const local = parseLog(text, unit);
   const match = local ? matchExercise(local.exercise, names(active)) : null;
   if (local && match) return { parsed: local, exercise: match };
@@ -64,7 +67,7 @@ export async function understand(text: string): Promise<{ parsed: ParsedLog; exe
             reps: ai.reps ?? undefined,
             weight: ai.weight != null ? { value: ai.weight, unit: ai.weightUnit ?? unit } : undefined,
             seconds: ai.seconds ?? undefined,
-            distance: ai.distance != null ? { value: ai.distance, unit: ai.distanceUnit ?? 'mi' } : undefined,
+            distance: ai.distance != null ? { value: ai.distance, unit: ai.distanceUnit ?? (unit === 'lb' ? 'mi' : 'km') } : undefined,
             warmup: ai.warmup || undefined,
           },
         };
@@ -95,11 +98,15 @@ const fmtSet = (p: ParsedLog) =>
 /** Put the set(s) into the workout in progress (starting one if needed). Fills planned, unticked sets first. */
 export function applyLog(parsed: ParsedLog, exerciseName: string): VoiceLogResult {
   const st = useStore.getState();
-  const before = st.workouts;
-  let active = st.workouts.find((w) => !w.finishedAt);
-  const startedWorkout = !active;
-  const workoutId = active?.id ?? st.startWorkout();
-  active = useStore.getState().workouts.find((w) => w.id === workoutId)!;
+  const live = liveWorkout(st.workouts);
+  const startedWorkout = !live;
+  const workoutId = live?.id ?? st.startWorkout();
+  // remember only what this log changes, so Undo leaves everything else (e.g. sets typed since) alone
+  const exBefore = useStore
+    .getState()
+    .workouts.find((w) => w.id === workoutId)
+    ?.exercises.find((e) => e.name.toLowerCase() === exerciseName.toLowerCase());
+  let exId = exBefore?.id;
 
   const set: SetEntry = {
     reps: parsed.reps,
@@ -123,6 +130,7 @@ export function applyLog(parsed: ParsedLog, exerciseName: string): VoiceLogResul
       exercises.push({ id: uid(), name: def.name, category: def.category, kind: def.kind, sets: [] });
       i = exercises.length - 1;
     }
+    exId = exercises[i].id;
     const sets = [...exercises[i].sets];
     for (let n = 0; n < parsed.sets; n++) {
       const open = sets.findIndex((x) => !x.done && !!x.warmup === !!set.warmup);
@@ -140,7 +148,20 @@ export function applyLog(parsed: ParsedLog, exerciseName: string): VoiceLogResul
     startedWorkout,
     exercise: exerciseName,
     summary,
-    undo: () => useStore.setState({ workouts: before }),
+    undo: () => {
+      const s = useStore.getState();
+      const w = s.workouts.find((x) => x.id === workoutId);
+      if (!w) return;
+      // a workout this log started, still holding only this exercise → remove it entirely
+      if (startedWorkout && w.exercises.every((e) => e.id === exId)) {
+        useStore.setState({ workouts: s.workouts.filter((x) => x.id !== workoutId) });
+        return;
+      }
+      s.updateWorkout(workoutId, (cur) => ({
+        ...cur,
+        exercises: exBefore ? cur.exercises.map((e) => (e.id === exId ? exBefore : e)) : cur.exercises.filter((e) => e.id !== exId),
+      }));
+    },
   };
 }
 

@@ -21,6 +21,8 @@ import { appleHealthSupported, connectAppleHealth } from '@/src/health/appleHeal
 import { connectOura, OURA_CLIENT_ID } from '@/src/health/oura';
 import { syncHealth } from '@/src/health/sync';
 import { socialEnabled } from '@/src/config';
+import { pushState } from '@/src/social/push';
+import { loadReminders } from '@/src/social/reminders';
 import { router } from 'expo-router';
 import { checkCoachAccess, type CoachAccess, testCoachConnection } from '@/src/api';
 import { Experience, Goal, GOAL_LABEL, useStore } from '@/src/store';
@@ -33,6 +35,15 @@ export default function You() {
   const u = s.units;
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // push reminders are on by default, but nothing arrives until this phone allows notifications
+  const [pushMissing, setPushMissing] = useState(false);
+  const signedIn = !!useStore((s) => s.account?.username);
+  useEffect(() => {
+    if (!signedIn) return;
+    Promise.all([loadReminders(), pushState()])
+      .then(([r, p]) => setPushMissing(r.push && (p === 'off' || p === 'denied' || p === 'needs-home-screen')))
+      .catch(() => {});
+  }, [signedIn]);
   const h = p.heightCm ? cmToFtIn(p.heightCm) : undefined;
 
   const run = async (key: string, fn: () => Promise<string | void>) => {
@@ -91,7 +102,11 @@ export default function You() {
           icon="notifications-outline"
           tint={colors.latte}
           title="Workout reminders"
-          sub="A nudge at your chosen time if you haven’t logged a workout yet. Rest days skip it."
+          sub={
+            pushMissing
+              ? 'Push reminders are on, but this phone isn’t set up to show notifications yet — tap to fix.'
+              : 'A nudge at your chosen time if you haven’t logged a workout yet. Rest days skip it.'
+          }
           action={<Icon name="chevron-forward" size={18} color={colors.textMuted} />}
         />
       </Card>

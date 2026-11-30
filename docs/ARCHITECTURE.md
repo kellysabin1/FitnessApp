@@ -72,7 +72,7 @@ Three runtime tiers, all managed SaaS, no servers we patch ourselves:
 - **Per-user coach access (REP-1):** `profiles.coach_enabled` is protected with column-level privileges —
   users can only write `id`, `username`, `display_name`, so only the owner (dashboard/SQL) can grant access.
 - **Rate limits (REP-2):** per-IP limit on all routes (`RATE_LIMIT_PER_MINUTE`, default 120, in memory);
-  per-user daily coach quotas (`COACH_DAILY_CHATS` 30, `COACH_DAILY_PLANS` 5) counted atomically in
+  per-user daily coach quotas (`COACH_DAILY_CHATS` 30, `COACH_DAILY_PLANS` 5, `COACH_DAILY_PARSES` 100 for voice-log parsing; failed AI calls are refunded) counted atomically in
   Postgres (`bump_coach_usage`, server-only) so they survive restarts. Legacy APP_TOKEN callers get per-IP
   daily quotas. Over-limit → `429` + `Retry-After`. `trust proxy` set for Render.
 - APP_TOKEN compared with `crypto.timingSafeEqual`. CORS `*` for now (REP-3 will restrict it).
@@ -127,7 +127,12 @@ Postgres Row-Level Security (RLS). The **service-role key** (bypasses RLS) exist
   `anon`/`public`. Nobody is ever added to a challenge without their own tap (code or accepted invite).
 - **Leaderboard** is computed server-side in SQL (`challenge_leaderboard`, CTE pipeline) so scoring can't
   be manipulated by the client. Only workouts with at least one completed working set (`sets_done > 0`) score.
-- **Tests:** `supabase/rls_test.sql` — 69 assertions (`npm run test:db`) (cross-user write attempts, visibility, invite codes,
+  Members score (and are visible to each other) from the day they joined — the creator from the start date — and
+  "current streak" uses each person's own day (their `reminder_settings.tz`).
+- Challenges can't be edited after creation (no `UPDATE` grant). Nudges must name a member and are limited to one
+  per person an hour (`nudge_ok` in the feed insert policy). Wrong invite codes are limited to 10 an hour
+  (`join_failures`).
+- **Tests:** `supabase/rls_test.sql` — 76 assertions (`npm run test:db`) (cross-user write attempts, visibility, invite codes,
   scoring incl. plan-only mode and streaks, anon access). Run against local Postgres 16 with a mocked
   `auth.uid()`; also run as an upgrade test from the previous schema version.
 

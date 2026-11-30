@@ -59,7 +59,7 @@ select pg_temp.as_user(:'A'); insert into reactions(activity_id, user_id, emoji)
 \echo '--- T14 stranger joins by code, then sees the challenge and only the 2 in-challenge workouts:'
 select pg_temp.as_user(:'A'); select invite_code as code from challenges \gset
 select pg_temp.as_user(:'C'); select join_challenge(lower(:'code')) is not null; select count(*) from challenges; select count(*) from workouts;
-\echo '--- T15 wrong code (expect ERROR):'
+\echo '--- T15 wrong code joins nothing (expect empty result, no ERROR):'
 select join_challenge('ZZZZZZ');
 \echo '--- T16 app_secrets hidden from users (expect 0 / ERROR on insert):'
 select count(*) from app_secrets; insert into app_secrets values ('x','y');
@@ -248,6 +248,52 @@ select pg_temp.as_user(:'A');
 insert into workouts(user_id, id, title, started_at, finished_at, local_day, duration_min, sets_done)
 values (:'A', 'empty1', 'Nothing logged', now(), now() + interval '5 min', current_date, 5, 0);
 select username, workouts from challenge_leaderboard(:'ich') where username = 'kelly';
+
+-- ───── v10: review fixes ─────
+reset role; set role authenticated;
+\echo '--- T69 the creator cannot move a challenge''s dates (expect permission ERROR):'
+select pg_temp.as_user(:'A');
+update challenges set starts_on = current_date - 365 where id = :'ich';
+\echo '--- T70 nudges: a member OK (expect 1), again within the hour / someone not in the challenge (expect 2 ERRORs):'
+insert into activity(challenge_id, user_id, kind, payload) values (:'ich', :'A', 'nudge', jsonb_build_object('to', :'C'));
+select count(*) from activity where challenge_id = :'ich' and kind = 'nudge';
+insert into activity(challenge_id, user_id, kind, payload) values (:'ich', :'A', 'nudge', jsonb_build_object('to', :'C'));
+insert into activity(challenge_id, user_id, kind, payload) values (:'ich', :'A', 'nudge', jsonb_build_object('to', :'B'));
+\echo '--- T71 wrong invite codes are limited: 10 misses return nothing, the 11th try (expect ERROR):'
+reset role; delete from join_failures; set role authenticated;
+select pg_temp.as_user(:'C');
+select count(*) from generate_series(1, 10) g where join_challenge('ZZZZZ' || g) is null;
+select join_challenge('ZZZZZZ');
+\echo '--- T72 a late joiner: nothing from before they joined is shared (expect 1) or scored (expect 1 workout):'
+select pg_temp.as_user(:'A');
+select id as lch, invite_code as lcode from create_challenge('Started weeks ago', current_date - 20, current_date + 6, true, true, true, true, 8000, '[]') \gset
+reset role; delete from join_failures; set role authenticated;
+select pg_temp.as_user(:'C');
+insert into workouts(user_id, id, title, started_at, finished_at, local_day, sets_done)
+values (:'C', 'pre', 'Before joining', now() - interval '10 days', now() - interval '10 days', current_date - 10, 3),
+       (:'C', 'post', 'After joining', now(), now(), current_date, 3);
+select join_challenge(:'lcode') is not null;
+select pg_temp.as_user(:'A'); select count(*) from workouts where user_id = :'C';
+select workouts from challenge_leaderboard(:'lch') where username = 'stranger';
+\echo '--- T73 streaks use each person''s own day: two days in a row ending yesterday (their time) = 2 (expect 2):'
+insert into reminder_settings(user_id, tz) values (:'A', 'Etc/GMT+12') on conflict (user_id) do update set tz = 'Etc/GMT+12';
+select ((now() at time zone 'Etc/GMT+12')::date) as atoday \gset
+select id as sch from create_challenge('Streaks', current_date - 5, current_date + 6, false, false, true, false, 8000, '[]') \gset
+insert into workouts(user_id, id, title, started_at, finished_at, local_day, sets_done)
+values (:'A', 'st1', 'Day one', now() - interval '2 days', now() - interval '2 days', :'atoday'::date - 2, 3),
+       (:'A', 'st2', 'Day two', now() - interval '1 day', now() - interval '1 day', :'atoday'::date - 1, 3);
+delete from workouts where user_id = :'A' and local_day = :'atoday'::date;
+select current_streak from challenge_leaderboard(:'sch') where username = 'kelly';
+
+\echo '--- T74 voice parsing has its own allowance; a failed call is refunded (expect 1, 2, limited t, then 1 after refund + 2 again):'
+reset role; set role service_role;
+select bump_coach_usage(:'A', 'parse', 2); select bump_coach_usage(:'A', 'parse', 2); select bump_coach_usage(:'A', 'parse', 2) is null as limited;
+select refund_coach_usage(:'A', 'parse');
+select parses from coach_usage where user_id = :'A' and day = (now() at time zone 'utc')::date;
+select bump_coach_usage(:'A', 'parse', 2);
+\echo '--- T75 users cannot refund usage (expect permission ERROR):'
+reset role; set role authenticated; select pg_temp.as_user(:'A');
+select refund_coach_usage(:'A', 'chat');
 
 -- ───── v8: privacy, consent, monitoring, account deletion ─────
 reset role; set role authenticated;

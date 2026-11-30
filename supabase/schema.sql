@@ -140,15 +140,18 @@ language sql stable security definer set search_path = public as $$
     join challenges c on c.id = m1.challenge_id
     where m1.user_id = viewer and m2.user_id = owner
       and d between c.starts_on and c.ends_on
+      -- v10: nothing from before the owner joined (one day of slack for time zones); the creator
+      -- joined when the challenge was made, so for them the challenge's own dates apply
+      and (c.created_by = owner or d >= (m2.joined_at - interval '1 day')::date)
   );
 $$;
 
 drop policy if exists "members see challenge" on public.challenges;
 create policy "members see challenge" on public.challenges
   for select to authenticated using (public.is_member(id));
+-- v10: challenges can't be edited after creation (moving the dates would expose members' older workouts)
 drop policy if exists "creator edits challenge" on public.challenges;
-create policy "creator edits challenge" on public.challenges
-  for update to authenticated using (created_by = auth.uid()) with check (created_by = auth.uid());
+revoke update on public.challenges from anon, authenticated;
 drop policy if exists "creator deletes challenge" on public.challenges;
 create policy "creator deletes challenge" on public.challenges
   for delete to authenticated using (created_by = auth.uid());
@@ -202,8 +205,16 @@ language plpgsql security definer set search_path = public as $$
 declare ch uuid;
 begin
   if auth.uid() is null then raise exception 'not signed in'; end if;
+  -- v10: at most 10 wrong codes an hour, so codes can't be guessed. A wrong code returns null (an error
+  -- would undo the record of the failed try).
+  if (select count(*) from join_failures where user_id = auth.uid() and at > now() - interval '1 hour') >= 10 then
+    raise exception 'Too many wrong codes — try again in an hour';
+  end if;
   select id into ch from challenges where invite_code = upper(trim(p_code));
-  if ch is null then raise exception 'No challenge with that code'; end if;
+  if ch is null then
+    insert into join_failures (user_id) values (auth.uid());
+    return null;
+  end if;
   if not exists (select 1 from challenge_members where challenge_id = ch and user_id = auth.uid()) then
     insert into challenge_members (challenge_id, user_id) values (ch, auth.uid());
     insert into activity (challenge_id, user_id, kind, payload) values (ch, auth.uid(), 'joined', '{}'::jsonb);
@@ -279,6 +290,7 @@ drop policy if exists "members post to feed" on public.activity;
 create policy "members post to feed" on public.activity
   for insert to authenticated
   with check (user_id = auth.uid() and public.is_member(challenge_id) and kind in ('workout', 'steps', 'nudge'));
+-- (v10 tightens this for nudges — see the bottom of the file)
 drop policy if exists "delete own posts" on public.activity;
 create policy "delete own posts" on public.activity
   for delete to authenticated using (user_id = auth.uid());
@@ -354,8 +366,13 @@ begin
   select * into c from challenges where id = p_challenge;
   return query
   with members as (
-    select m.user_id, p.username::text as username, p.display_name
+    select m.user_id, p.username::text as username, p.display_name,
+           case when m.user_id = c.created_by then c.starts_on
+                else (m.joined_at - interval '1 day')::date end as since,
+           -- "today" where this person lives, so evening in the US doesn't break a streak
+           coalesce(local_now(rs.tz)::date, current_date) as today
     from challenge_members m join profiles p on p.id = m.user_id
+    left join reminder_settings rs on rs.user_id = m.user_id
     where m.challenge_id = p_challenge
   ),
   w as (
@@ -365,16 +382,16 @@ begin
            count(*) filter (where wk.plan_item is not null and exists (
              select 1 from jsonb_array_elements(c.plan) e where e->>'title' = wk.plan_item))::int as plan_n
     from workouts wk
-    where wk.user_id in (select m.user_id from members m)
-      and wk.local_day between c.starts_on and least(c.ends_on, current_date + 1)
+    join members mm on mm.user_id = wk.user_id
+    where wk.local_day between greatest(c.starts_on, mm.since) and least(c.ends_on, current_date + 1)
       and wk.sets_done > 0  -- v9: a workout needs at least one completed set to score
     group by wk.user_id, wk.local_day
   ),
   s as (
     select ds.user_id, ds.day as local_day, ds.steps
     from daily_steps ds
-    where ds.user_id in (select m.user_id from members m)
-      and ds.day between c.starts_on and least(c.ends_on, current_date + 1)
+    join members mm on mm.user_id = ds.user_id
+    where ds.day between greatest(c.starts_on, mm.since) and least(c.ends_on, current_date + 1)
   ),
   days as (
     select coalesce(w.user_id, s.user_id) as user_id,
@@ -422,12 +439,13 @@ begin
     -- current streak: consecutive active days ending today or yesterday
     select a.user_id, count(*)::int as current_streak
     from active a
-    -- a day counts if it was active and every day after it up to yesterday was active too
-    -- (today not done yet doesn't break the streak)
+    join members mm on mm.user_id = a.user_id
+    -- a day counts if it was active and every day after it up to yesterday (their own local day) was
+    -- active too (today not done yet doesn't break the streak)
     where a.is_active
-      and a.d <= current_date
+      and a.d <= mm.today
       and not exists (
-        select 1 from generate_series(a.d, current_date - 1, interval '1 day') g
+        select 1 from generate_series(a.d, mm.today - 1, interval '1 day') g
         where not exists (select 1 from active y where y.user_id = a.user_id and y.d = g::date and y.is_active)
       )
     group by a.user_id
@@ -463,23 +481,28 @@ create table if not exists public.coach_usage (
   primary key (user_id, day)
 );
 alter table public.coach_usage enable row level security;
+-- v10: voice-log parsing gets its own counter instead of using up coach messages
+alter table public.coach_usage add column if not exists parses integer not null default 0;
 
 -- Atomically counts one use if under the limit. Returns the new count, or null when the limit is reached.
 create or replace function public.bump_coach_usage(p_user uuid, p_kind text, p_limit integer) returns integer
 language plpgsql security definer set search_path = public as $$
 declare n integer;
 begin
-  if p_kind not in ('chat', 'plan') then raise exception 'bad kind'; end if;
-  insert into coach_usage (user_id, day, chats, plans)
+  if p_kind not in ('chat', 'plan', 'parse') then raise exception 'bad kind'; end if;
+  insert into coach_usage (user_id, day, chats, plans, parses)
   values (p_user, (now() at time zone 'utc')::date,
           case when p_kind = 'chat' then 1 else 0 end,
-          case when p_kind = 'plan' then 1 else 0 end)
+          case when p_kind = 'plan' then 1 else 0 end,
+          case when p_kind = 'parse' then 1 else 0 end)
   on conflict (user_id, day) do update
     set chats = coach_usage.chats + case when p_kind = 'chat' then 1 else 0 end,
-        plans = coach_usage.plans + case when p_kind = 'plan' then 1 else 0 end
+        plans = coach_usage.plans + case when p_kind = 'plan' then 1 else 0 end,
+        parses = coach_usage.parses + case when p_kind = 'parse' then 1 else 0 end
     where (p_kind = 'chat' and coach_usage.chats < p_limit)
        or (p_kind = 'plan' and coach_usage.plans < p_limit)
-  returning case when p_kind = 'chat' then chats else plans end into n;
+       or (p_kind = 'parse' and coach_usage.parses < p_limit)
+  returning case p_kind when 'chat' then chats when 'plan' then plans else parses end into n;
   if n is not null and n > p_limit then return null; end if;  -- first use of the day with limit 0
   return n;
 end $$;
@@ -758,3 +781,47 @@ revoke execute on function public.accept_challenge_invite(uuid) from public, ano
 grant execute on function public.invite_friend_to_challenge(uuid, uuid) to authenticated;
 grant execute on function public.my_challenge_invites() to authenticated;
 grant execute on function public.accept_challenge_invite(uuid) to authenticated;
+
+-- ───────────────────────── v10: review fixes ─────────────────────────
+-- Wrong invite codes (join_challenge limits them). Server/function-only: RLS on, no policies.
+create table if not exists public.join_failures (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  at timestamptz not null default now()
+);
+create index if not exists join_failures_user_at on public.join_failures (user_id, at desc);
+alter table public.join_failures enable row level security;
+
+-- A nudge must go to someone in the challenge (or the whole group), at most once an hour per person.
+create or replace function public.nudge_ok(p_challenge uuid, p_payload jsonb) returns boolean
+language sql stable security definer set search_path = public as $$
+  select (not (p_payload ? 'to') or is_member(p_challenge, (p_payload ->> 'to')::uuid))
+     and not exists (
+       select 1 from activity a
+       where a.user_id = auth.uid() and a.kind = 'nudge' and a.challenge_id = p_challenge
+         and coalesce(a.payload ->> 'to', '') = coalesce(p_payload ->> 'to', '')
+         and a.created_at > now() - interval '1 hour'
+     );
+$$;
+revoke execute on function public.nudge_ok(uuid, jsonb) from public, anon;
+grant execute on function public.nudge_ok(uuid, jsonb) to authenticated;
+
+-- Give back one coach use when the AI call failed (so errors don't eat the daily allowance).
+create or replace function public.refund_coach_usage(p_user uuid, p_kind text) returns void
+language sql security definer set search_path = public as $$
+  update coach_usage
+     set chats = greatest(0, chats - case when p_kind = 'chat' then 1 else 0 end),
+         plans = greatest(0, plans - case when p_kind = 'plan' then 1 else 0 end),
+         parses = greatest(0, parses - case when p_kind = 'parse' then 1 else 0 end)
+   where user_id = p_user and day = (now() at time zone 'utc')::date;
+$$;
+revoke execute on function public.refund_coach_usage(uuid, text) from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.refund_coach_usage(uuid, text) to service_role;
+  end if;
+end $$;
+drop policy if exists "members post to feed" on public.activity;
+create policy "members post to feed" on public.activity
+  for insert to authenticated
+  with check (user_id = auth.uid() and public.is_member(challenge_id) and kind in ('workout', 'steps', 'nudge')
+              and (kind <> 'nudge' or public.nudge_ok(challenge_id, payload)));

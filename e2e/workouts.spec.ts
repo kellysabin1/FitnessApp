@@ -94,3 +94,13 @@ test('leaving a past workout without any sets discards it', async ({ page, seed,
   await page.goBack();
   await expect.poll(async () => (await store()).workouts.map((w: any) => w.title)).toEqual(['Older session']);
 });
+
+test('only one workout in progress: starting another drops an empty one', async ({ page, seed, store }) => {
+  const empty = { id: 'e0', title: 'Abandoned', startedAt: new Date().toISOString(), exercises: [] };
+  await seed({ workouts: [empty] }, '/train');
+  await page.getByText('Start empty workout').click();
+  await expect(page.getByText('Tick off at least one set to finish', { exact: false })).toBeVisible();
+  const ws = (await store()).workouts;
+  expect(ws).toHaveLength(1);
+  expect(ws[0].id).not.toBe('e0');
+});

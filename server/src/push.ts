@@ -152,12 +152,10 @@ export function mountPushRoutes(app: Express) {
       let sent = 0;
       for (const it of items as any[]) {
         let recipients: string[];
-        if (it.kind === 'nudge' && it.payload?.to) {
-          recipients = [it.payload.to];
-        } else {
-          const { data: members } = await db().from('challenge_members').select('user_id').eq('challenge_id', it.challenge_id);
-          recipients = (members ?? []).map((m) => m.user_id);
-        }
+        const { data: members } = await db().from('challenge_members').select('user_id').eq('challenge_id', it.challenge_id);
+        const memberIds = (members ?? []).map((m) => m.user_id as string);
+        // a nudge only ever goes to someone in that challenge (the database checks this too)
+        recipients = it.kind === 'nudge' && it.payload?.to ? memberIds.filter((u) => u === it.payload.to) : memberIds;
         recipients = recipients.filter((u) => u !== user.id);
         if (!recipients.length) continue;
 

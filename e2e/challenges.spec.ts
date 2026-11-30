@@ -66,3 +66,10 @@ test('declining an invite removes it', async ({ page, seed }) => {
   await expect(page.getByText('Step it up')).toHaveCount(0);
   expect((await mockState()).accepted).toEqual([]);
 });
+
+test('a wrong invite code says so instead of opening a blank challenge', async ({ page, seed }) => {
+  await seed({}, '/join');
+  await page.locator('input').filter({ visible: true }).first().fill('ZZZZZZ');
+  await page.getByText('Join challenge', { exact: true }).filter({ visible: true }).last().click();
+  await expect(page.getByText('No challenge with that code', { exact: false })).toBeVisible();
+});

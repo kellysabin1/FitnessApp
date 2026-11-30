@@ -36,25 +36,55 @@ interface Due {
   local_day: string;
 }
 
-/** "Up next: Lower A" from the person's active split, if they have one. Best effort. */
+/**
+ * "Up next: Lower A" from the person's active split, if they have one. Best effort. Same rule as the
+ * app's upNext() (src/training.ts): the workout after the last finished one from this split — matched by
+ * its split tag, or by title for untagged workouts logged since the split was made — wrapping around.
+ */
 async function upNextTitle(userId: string): Promise<string | null> {
   const { data: ud } = await db().from('user_data').select('settings, splits').eq('user_id', userId).maybeSingle();
   const activeId = ud?.settings?.activeSplitId;
   const split = Array.isArray(ud?.splits) ? ud.splits.find((s: any) => s?.id === activeId) : null;
   const list: { id: string; title: string }[] = Array.isArray(split?.workouts) ? split.workouts : [];
   if (!list.length) return null;
-  const { data: last } = await db()
+  const { data: recent } = await db()
     .from('workouts')
-    .select('split_workout_id')
+    .select('title, started_at, split_id, split_workout_id')
     .eq('user_id', userId)
-    .eq('split_id', activeId)
-    .not('split_workout_id', 'is', null)
     .order('started_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const i = last ? list.findIndex((w) => w.id === last.split_workout_id) : -1;
-  return list[(i + 1) % list.length]?.title ?? null;
+    .limit(200);
+  const byTitle = new Map(
+    list.map((w) => [
+      String(w.title ?? '')
+        .trim()
+        .toLowerCase(),
+      w.id,
+    ]),
+  );
+  const createdAt = String(split?.createdAt ?? '');
+  let lastId: string | undefined;
+  for (const w of recent ?? []) {
+    const id =
+      w.split_id === activeId && w.split_workout_id
+        ? w.split_workout_id
+        : !w.split_id && new Date(w.started_at).toISOString() >= createdAt
+          ? byTitle.get(
+              String(w.title ?? '')
+                .trim()
+                .toLowerCase(),
+            )
+          : undefined;
+    if (id) {
+      lastId = id; // newest first, so the first match is the last one done
+      break;
+    }
+  }
+  const i = lastId ? list.findIndex((w) => w.id === lastId) : -1;
+  return list[lastId ? (i < 0 ? 0 : (i + 1) % list.length) : 0]?.title ?? null;
 }
+
+/** Text that came from a person (e.g. a workout title) is escaped before it goes into an email. */
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 async function sendEmail(userId: string, subject: string, text: string): Promise<boolean> {
   const { data, error } = await db().auth.admin.getUserById(userId);
@@ -70,8 +100,8 @@ async function sendEmail(userId: string, subject: string, text: string): Promise
       subject,
       text: `${text}\n\nOpen rep.: ${link}\n\nChange or turn off reminders: You → Reminders in the app.`,
       html: `<div style="font-family:Georgia,serif;color:#2B211C;max-width:480px">
-        <p style="font-size:22px;margin:0 0 12px">${subject}</p>
-        <p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;margin:0 0 20px">${text}</p>
+        <p style="font-size:22px;margin:0 0 12px">${esc(subject)}</p>
+        <p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;margin:0 0 20px">${esc(text)}</p>
         <p><a href="${link}" style="font-family:Arial,sans-serif;background:#2B211C;color:#E8E0D2;padding:10px 18px;border-radius:999px;text-decoration:none">Open rep.</a></p>
         <p style="font-family:Arial,sans-serif;font-size:12px;color:#7a6e62;margin-top:24px">Change or turn off reminders anytime: You → Reminders.</p>
       </div>`,

@@ -269,6 +269,15 @@ export const useStore = create<State>()(
       updateProfile: (patch) => set({ profile: { ...get().profile, ...patch }, userDataUpdatedAt: now() }),
       startWorkout: (title, planItem, split) => {
         const id = uid();
+        // One workout in progress at a time. An earlier one with a completed set is saved where it
+        // stands (ending at most 3 hours after it started); an empty one is dropped.
+        const t = Date.now();
+        const earlier = get().workouts.flatMap((w): Workout[] => {
+          if (w.finishedAt) return [w];
+          if (!w.exercises.some((e) => e.sets.some((x) => x.done && !x.warmup))) return [];
+          const end = new Date(Math.min(t, +new Date(w.startedAt) + 3 * 3600e3)).toISOString();
+          return [{ ...w, finishedAt: end, updatedAt: new Date(t).toISOString() }];
+        });
         const w: Workout = {
           id,
           title: title || defaultWorkoutTitle(),
@@ -279,7 +288,7 @@ export const useStore = create<State>()(
           splitWorkoutId: split?.splitWorkoutId,
           updatedAt: new Date().toISOString(),
         };
-        set({ workouts: [w, ...get().workouts] });
+        set({ workouts: [w, ...sortWorkouts(earlier)] });
         return id;
       },
       logPastWorkout: (title, startedAt, durationMin, planItem) => {

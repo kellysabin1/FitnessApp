@@ -115,7 +115,9 @@ export default function ChallengeScreen() {
       setToast(to ? 'Nudge sent 👋' : 'Nudged the whole group 👋');
       load();
     } catch (e) {
-      setErr((e as Error).message);
+      const msg = (e as Error).message;
+      // the database allows one nudge per person (or one for the group) an hour
+      setErr(/row-level security/i.test(msg) ? 'Already nudged in the last hour — give them a moment 👋' : msg);
     }
   };
 

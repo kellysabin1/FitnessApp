@@ -127,6 +127,44 @@ test.describe('log a set by voice', () => {
     expect(sets[2].done).toBe(false);
   });
 
+  test('Undo only takes back the voice-logged set, not sets typed since', async ({ page, seed, store }) => {
+    const w = {
+      id: 'w1',
+      title: 'Lower A',
+      startedAt: new Date().toISOString(),
+      exercises: [{ id: 'e1', name: 'Hip Thrust', category: 'strength', kind: 'weighted', sets: [{ reps: 8, done: true }] }],
+    };
+    await seed({ workouts: [w] }, '/workout/w1');
+    await say(page, 'squats 5 reps at 60 pounds');
+    await page.getByRole('button', { name: 'Log a set by voice' }).click();
+    await expect(page.getByText(/Added · Barbell Back Squat/)).toBeVisible();
+    // a set added and ticked by hand after the voice log
+    await page.getByText('+ Add set').filter({ visible: true }).first().click();
+    await page.getByLabel('Mark set done').filter({ visible: true }).first().click();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    const ex = (await store()).workouts[0].exercises;
+    expect(ex.map((e: any) => e.name)).toEqual(['Hip Thrust']);
+    expect(ex[0].sets).toHaveLength(2);
+    expect(ex[0].sets[1].done).toBe(true);
+  });
+
+  test('a workout left "in progress" since yesterday is not reused — voice starts a fresh one', async ({ page, seed, store }) => {
+    const old = {
+      id: 'old',
+      title: 'Forgotten',
+      startedAt: new Date(Date.now() - 26 * 3600e3).toISOString(),
+      exercises: [{ id: 'e1', name: 'Hip Thrust', category: 'strength', kind: 'weighted', sets: [{ reps: 8, done: true }] }],
+    };
+    await seed({ workouts: [old] }, '/train');
+    await say(page, 'squats 5 reps at 60 pounds');
+    await page.getByRole('button', { name: 'Log a set by voice' }).first().click();
+    await expect(page.getByText(/Started a workout · Barbell Back Squat/)).toBeVisible();
+    const ws = (await store()).workouts;
+    expect(ws.filter((x: any) => !x.finishedAt)).toHaveLength(1);
+    const saved = ws.find((x: any) => x.id === 'old');
+    expect(saved.finishedAt).toBeTruthy(); // kept, because it had a completed set
+  });
+
   test('explains when it can’t tell what was done', async ({ page, seed, store }) => {
     await seed({}, '/train');
     await say(page, 'I did squats');

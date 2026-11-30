@@ -19,9 +19,7 @@ export async function signUp(email: string, password: string) {
   const { data, error } = await requireSb().auth.signUp({ email: email.trim(), password });
   if (error) throw new Error(friendly(error));
   if (!data.session) {
-    throw new Error(
-      'Check your email to confirm your account, then sign in. (Tip: turn off "Confirm email" in Supabase for instant sign-up.)',
-    );
+    throw new Error('Check your email for a link to confirm your account, then come back and sign in.');
   }
   await onSignedIn(data.session);
 }
@@ -52,9 +50,21 @@ export async function signOut(force = false): Promise<boolean> {
     backedUp = false;
   }
   if (!backedUp && !force) return false;
+  // stop this phone getting the account's reminders and nudges once nobody is signed in
+  await stopPushOnThisDevice().catch(() => {});
   await sb()?.auth.signOut();
   useStore.getState().resetAll();
   return backedUp;
+}
+
+/** Remove this phone's notification subscription (account row + browser). Needs the session, so call before signing out. */
+async function stopPushOnThisDevice() {
+  if (Platform.OS !== 'web' || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager?.getSubscription();
+  if (!sub) return;
+  await sb()?.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+  await sub.unsubscribe();
 }
 
 async function onSignedIn(session: Session) {
@@ -79,7 +89,7 @@ async function onSignedIn(session: Session) {
 
 /** Bring this phone up to date with the account (new phone, reinstall, or edits on another device). */
 export async function pullAll() {
-  await Promise.all([pullUserData(), pullBody(), pullWorkouts(), pullConsents()]);
+  await Promise.all([pullUserData(), pullBody(), pullWorkouts(), pullSteps(), pullConsents()]);
 }
 
 /** On app start: restore the account from a saved session (or clear it if the session is gone). */
@@ -289,6 +299,32 @@ async function pullBody() {
   useStore.setState({ body: [...byId.values()].sort((a, b) => a.date.localeCompare(b.date)) });
 }
 
+/** Steps from the account (last year) for days this phone has no count for — new phone / reinstall. */
+async function pullSteps() {
+  const c = requireSb();
+  const acct = useStore.getState().account;
+  if (!acct) return;
+  const since = new Date();
+  since.setDate(since.getDate() - 365);
+  const { data, error } = await c
+    .from('daily_steps')
+    .select('day, steps, source')
+    .eq('user_id', acct.userId)
+    .gte('day', todayKey(since))
+    .limit(400);
+  if (error) throw new Error(friendly(error));
+  const health = useStore.getState().health;
+  const missing = (data ?? []).filter((r: { day: string }) => healthForDate(health, r.day).steps == null);
+  if (!missing.length) return;
+  useStore.getState().upsertHealth(
+    missing.map((r: { day: string; steps: number; source: string }) => ({
+      date: r.day,
+      steps: r.steps,
+      source: r.source === 'apple_health' || r.source === 'oura' ? r.source : 'manual',
+    })),
+  );
+}
+
 /** Bring down workouts from the account that this phone doesn't have (new phone / reinstall). */
 export async function pullWorkouts() {
   const c = requireSb();
@@ -496,6 +532,7 @@ export async function joinChallenge(code: string): Promise<string> {
   await syncUp().catch(() => {});
   const { data, error } = await requireSb().rpc('join_challenge', { p_code: code.trim() });
   if (error) throw new Error(friendly(error));
+  if (!data) throw new Error('No challenge with that code — check it with the person who sent it.');
   return data as string;
 }
 
@@ -592,6 +629,14 @@ export async function toggleReaction(item: FeedItem, emoji: string) {
     ? await c.from('reactions').delete().eq('activity_id', item.id).eq('user_id', me).eq('emoji', emoji)
     : await c.from('reactions').insert({ activity_id: item.id, user_id: me, emoji });
   if (error) throw new Error(friendly(error));
+}
+
+/** A deleted workout shouldn't stay in challenge feeds. Best effort (offline → it stays). */
+export async function removeWorkoutPosts(workoutId: string) {
+  const c = sb();
+  const me = useStore.getState().account?.userId;
+  if (!c || !me) return;
+  await c.from('activity').delete().eq('user_id', me).eq('kind', 'workout').eq('payload->>workout_id', workoutId);
 }
 
 /** A friendly poke ("time to move!") to one member, or the whole group. */

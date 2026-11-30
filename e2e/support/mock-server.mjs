@@ -52,6 +52,8 @@ function fresh() {
       ],
     },
     workouts: {},
+    // steps already in the account (restored on a new phone)
+    steps: { uA: [{ day: today(), steps: 6543, source: 'manual' }] },
     reminders: {},
     // the existing account already agreed to the terms and to health data being stored
     consents: [
@@ -246,6 +248,7 @@ http
         return send(200, Object.values(db.workouts[eq('user_id')] ?? {}));
       }
       if (table === 'friendships' && req.method === 'GET') return send(200, db.friendships);
+      if (table === 'daily_steps' && req.method === 'GET') return send(200, db.steps[eq('user_id')] ?? []);
       if (table === 'challenge_invites') {
         if (req.method === 'DELETE') {
           db.myInvites = db.myInvites.filter((i) => i.challenge_id !== eq('challenge_id'));
@@ -305,7 +308,8 @@ http
       if (table === 'app_secrets') return single ? send(406, NO_ROW) : send(200, []);
       if (url.pathname === '/rest/v1/rpc/join_challenge') {
         db.joined.push(body?.p_code);
-        return send(200, 'c1');
+        // like the real function: a wrong code returns null instead of an error
+        return send(200, String(body?.p_code).trim().toUpperCase() === 'ZZZZZZ' ? null : 'c1');
       }
       if (table === 'reminder_settings') {
         if (req.method !== 'GET') {

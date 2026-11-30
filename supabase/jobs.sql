@@ -3,7 +3,7 @@
 --
 --   rep-reminders  every 15 min  poke rep-coach to send due workout reminders (works while Render sleeps)
 --   rep-uptime     every 5 min   ping rep-coach /health; failures are logged to error_events
---   rep-retention  daily         delete old error logs and usage counters
+--   rep-retention  daily         delete old error logs, usage counters and wrong-code tries
 
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
@@ -55,12 +55,13 @@ revoke all on function public.uptime_check() from public, anon, authenticated;
 
 select cron.schedule('rep-uptime', '*/5 * * * *', 'select public.uptime_check()');
 
--- Retention: error logs 30 days, coach usage counters 60 days.
+-- Retention: error logs 30 days, coach usage counters 60 days, wrong invite-code tries 1 day.
 select cron.schedule(
   'rep-retention',
   '17 3 * * *',
   $job$
     delete from public.error_events where at < now() - interval '30 days';
     delete from public.coach_usage where day < current_date - 60;
+    delete from public.join_failures where at < now() - interval '1 day';
   $job$
 );

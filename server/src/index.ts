@@ -12,7 +12,7 @@ import { mountPushRoutes } from './push.js';
 import { mountReminderRoutes } from './reminders.js';
 import { mountMonitoringRoutes, recordError, watchProcess } from './monitoring.js';
 import { mountAccountRoutes } from './account.js';
-import { ipRateLimit, LIMITS, sendDailyLimit, takeLegacyQuota, takeUserQuota, type CoachKind } from './limits.js';
+import { ipRateLimit, LIMITS, refundUserQuota, sendDailyLimit, takeLegacyQuota, takeUserQuota, type CoachKind } from './limits.js';
 import { db, supabaseConfigured, userFromRequest } from './supabase.js';
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -133,7 +133,16 @@ async function takeQuota(req: Request, res: Response, kind: CoachKind) {
   const caller = res.locals.caller as Caller;
   const ok = caller.kind === 'user' ? await takeUserQuota(caller.userId, kind) : takeLegacyQuota(req.ip ?? 'unknown', kind);
   if (!ok) sendDailyLimit(res, kind);
+  else res.locals.quotaKind = kind;
   return ok;
+}
+
+/** The AI call failed after a use was counted: give it back, so errors don't eat the daily allowance. */
+function refundQuota(res: Response) {
+  const caller = res.locals.caller as Caller | undefined;
+  const kind = res.locals.quotaKind as CoachKind | undefined;
+  if (caller?.kind === 'user' && kind) void refundUserQuota(caller.userId, kind);
+  res.locals.quotaKind = undefined;
 }
 
 // Lets the app confirm the URL + password are right ("Save & test").
@@ -309,6 +318,7 @@ async function structured<T extends z.ZodType>(res: Response, schema: T, context
     messages: [{ role: 'user', content: `${instruction} Plain text in each field, no markdown.` }],
   });
   if (response.stop_reason === 'refusal' || !response.parsed_output) {
+    refundQuota(res);
     res.status(502).json({ error: failMsg });
     return;
   }
@@ -384,7 +394,7 @@ app.post('/coach/parse-log', requireCoach, async (req, res) => {
   const parsed = ParseLogBody.safeParse(req.body);
   if (!parsed.success) return void res.status(400).json({ error: 'Bad request' });
   try {
-    if (!(await takeQuota(req, res, 'chat'))) return;
+    if (!(await takeQuota(req, res, 'parse'))) return;
     const response = await client.beta.messages.parse({
       model: MODEL,
       max_tokens: 1000,
@@ -399,8 +409,10 @@ app.post('/coach/parse-log', requireCoach, async (req, res) => {
       ],
       messages: [{ role: 'user', content: parsed.data.text }],
     });
-    if (response.stop_reason === 'refusal' || !response.parsed_output)
+    if (response.stop_reason === 'refusal' || !response.parsed_output) {
+      refundQuota(res);
       return void res.status(502).json({ error: 'Couldn’t understand that one.' });
+    }
     res.json(response.parsed_output);
   } catch (e) {
     handleError(e, res);
@@ -427,6 +439,7 @@ app.post('/coach/target-plan', requireCoach, async (req, res) => {
 });
 
 function handleError(e: unknown, res: Response) {
+  refundQuota(res);
   if (e instanceof Anthropic.AuthenticationError) {
     console.error('Anthropic auth failed — check ANTHROPIC_API_KEY');
     return void res.status(500).json({ error: 'Coach server has an invalid Anthropic API key.' });
