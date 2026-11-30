@@ -73,19 +73,20 @@ export function buildCoachContext(): string {
         const done = ex.sets.filter((x) => x.done && !x.warmup); // warm-ups left out
         if (!done.length) return null;
         const best = done
-          .map((x) =>
-            x.weightKg
-              ? `${displayWeight(x.weightKg, u)}${wl}×${x.reps ?? '?'}`
-              : x.reps
-                ? `${x.reps} reps`
-                : x.seconds
-                  ? `${x.seconds}s`
-                  : x.distanceKm
-                    ? `${x.distanceKm}km`
-                    : '',
+          .map(
+            (x) =>
+              (x.weightKg
+                ? `${displayWeight(x.weightKg, u)}${wl}×${x.reps ?? '?'}`
+                : x.reps
+                  ? `${x.reps} reps`
+                  : x.seconds
+                    ? `${x.seconds}s`
+                    : x.distanceKm
+                      ? `${x.distanceKm}km`
+                      : '') + (x.type === 'drop' ? ' (drop set)' : x.type === 'failure' ? ' (to failure)' : ''),
           )
           .join(', ');
-        return `${ex.name} [${CATEGORY_LABEL[ex.category]}] ${best}`;
+        return `${ex.supersetId ? '(superset) ' : ''}${ex.name} [${CATEGORY_LABEL[ex.category]}] ${best}`;
       })
       .filter(Boolean);
     lines.push(

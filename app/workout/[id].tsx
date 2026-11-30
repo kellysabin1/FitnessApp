@@ -4,11 +4,11 @@ import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'r
 import { Body, Button, Card, Eyebrow, Icon, Row, Screen, tap } from '@/src/components/ui';
 import { CATEGORY_LABEL } from '@/src/exercises';
 import { When, WhenPicker } from '@/src/components/WhenPicker';
-import { beats, previousSession, setsDone, whenLabel, workoutDurationMin } from '@/src/stats';
+import { beats, isWorkingSet, nextSetKind, previousSession, setsDone, whenLabel, workoutDurationMin } from '@/src/stats';
 import { displayWeight, inputToKg, kgToInput, Units, weightLabel } from '@/src/units';
 import { afterWorkoutSaved } from '@/src/social/after';
 import { removeWorkoutPosts } from '@/src/social/api';
-import { SetEntry, useStore, WorkoutExercise } from '@/src/store';
+import { SetEntry, uid, useStore, WorkoutExercise } from '@/src/store';
 import { colors, fonts, radius, space } from '@/src/theme';
 import { Dictate } from '@/src/components/VoiceButton';
 import { appendDictation } from '@/src/voice';
@@ -54,6 +54,35 @@ export default function WorkoutScreen() {
   }
 
   const isDone = !!w.finishedAt;
+
+  // Supersets: exercises sharing a supersetId, lettered A, B… in the order they appear (groups of 2+ only).
+  const supersetLetters = new Map<string, string>();
+  for (const e of w.exercises) {
+    if (!e.supersetId || supersetLetters.has(e.supersetId)) continue;
+    if (w.exercises.filter((x) => x.supersetId === e.supersetId).length < 2) continue;
+    supersetLetters.set(e.supersetId, String.fromCharCode(65 + supersetLetters.size));
+  }
+  /** Link exercise i with the next one (joining its superset), or unlink them. */
+  const toggleSuperset = (i: number) =>
+    update(w.id, (cur) => {
+      const ex = [...cur.exercises];
+      const a = ex[i];
+      const b = ex[i + 1];
+      if (!a || !b) return cur;
+      if (a.supersetId && a.supersetId === b.supersetId) {
+        // unlink: everything after i starts a new group (or none if it's alone)
+        const old = a.supersetId;
+        const fresh = uid();
+        for (let k = i + 1; k < ex.length && ex[k].supersetId === old; k++) ex[k] = { ...ex[k], supersetId: fresh };
+      } else {
+        const id = a.supersetId ?? b.supersetId ?? uid();
+        ex[i] = { ...a, supersetId: id };
+        ex[i + 1] = { ...b, supersetId: id };
+      }
+      // tidy: a "group" of one isn't a superset
+      const size = (id?: string) => (id ? ex.filter((x) => x.supersetId === id).length : 0);
+      return { ...cur, exercises: ex.map((x) => (x.supersetId && size(x.supersetId) < 2 ? { ...x, supersetId: undefined } : x)) };
+    });
   const hasSet = setsDone(w) > 0;
   const needSet = (
     <Body muted style={{ fontSize: 13, textAlign: 'center', marginTop: space(2) }}>
@@ -135,16 +164,19 @@ export default function WorkoutScreen() {
           />
         </Row>
 
-        {w.exercises.some((e) => e.category !== 'cardio') && !w.exercises.some((e) => e.sets.some((x) => x.warmup)) ? (
+        {w.exercises.some((e) => e.category !== 'cardio') && !w.exercises.some((e) => e.sets.some((x) => x.warmup || x.type)) ? (
           <Body muted style={{ fontSize: 12, marginTop: space(3) }}>
-            Tip: tap a set number to mark it as a warm-up.
+            Tip: tap a set number to mark it as a warm-up (W), drop set (D) or to failure (F).
           </Body>
         ) : null}
         <View style={{ gap: space(4), marginTop: space(4) }}>
-          {w.exercises.map((ex) => (
+          {w.exercises.map((ex, idx) => (
             <ExerciseCard
               key={ex.id}
               ex={ex}
+              superset={supersetLetters.get(ex.supersetId ?? '')}
+              linkedToNext={!!ex.supersetId && w.exercises[idx + 1]?.supersetId === ex.supersetId}
+              onToggleSuperset={idx < w.exercises.length - 1 ? () => toggleSuperset(idx) : undefined}
               units={units}
               previous={previousSession(allWorkouts, ex.name, w.id)}
               autoDone={isDone}
@@ -248,6 +280,9 @@ export default function WorkoutScreen() {
 
 function ExerciseCard({
   ex,
+  superset,
+  linkedToNext,
+  onToggleSuperset,
   units,
   previous,
   autoDone,
@@ -255,6 +290,11 @@ function ExerciseCard({
   onRemove,
 }: {
   ex: WorkoutExercise;
+  /** superset letter (A, B…) if this exercise is in one */
+  superset?: string;
+  /** done back to back with the next exercise */
+  linkedToNext?: boolean;
+  onToggleSuperset?: () => void;
   units: Units;
   /** Same exercise last time (working sets) — shown for weight × reps comparisons. */
   previous?: { date: string; sets: SetEntry[] };
@@ -268,9 +308,10 @@ function ExerciseCard({
     onChange((e) => ({ ...e, sets: e.sets.map((s, j) => (j === i ? { ...s, ...patch } : s)) }));
 
   return (
-    <Card style={{ padding: space(4) }}>
+    <Card style={[{ padding: space(4) }, superset ? { borderLeftWidth: 3, borderLeftColor: colors.latte } : null]}>
       <Row style={{ justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
+          {superset ? <Text style={styles.superset}>{`Superset ${superset}`}</Text> : null}
           <Text style={styles.cardTitle}>{ex.name}</Text>
           <Text style={styles.meta}>{CATEGORY_LABEL[ex.category]}</Text>
           {previous && (ex.kind === 'weighted' || ex.kind === 'bodyweight') ? (
@@ -308,18 +349,27 @@ function ExerciseCard({
           <Pressable
             onPress={() => {
               tap();
-              setSet(i, { warmup: !set.warmup });
+              setSet(i, nextSetKind(set));
             }}
             hitSlop={6}
-            accessibilityLabel={set.warmup ? 'Warm-up set. Tap to make it a working set' : 'Working set. Tap to mark as warm-up'}
-            style={[styles.setNumWrap, set.warmup && styles.warmupBadge]}
+            accessibilityLabel={
+              set.warmup
+                ? 'Warm-up set. Tap to make it a drop set'
+                : set.type === 'drop'
+                  ? 'Drop set. Tap to mark as to failure'
+                  : set.type === 'failure'
+                    ? 'Set to failure. Tap to make it a working set'
+                    : 'Working set. Tap to mark as warm-up'
+            }
+            style={[styles.setNumWrap, (set.warmup || set.type) && styles.warmupBadge]}
           >
             {(() => {
-              const k = ex.sets.slice(0, i + 1).filter((x) => !x.warmup).length; // working-set number
-              const up = !set.warmup && beats(set, previous?.sets[k - 1]);
+              const k = ex.sets.slice(0, i + 1).filter(isWorkingSet).length; // working-set number
+              const up = isWorkingSet(set) && beats(set, previous?.sets[k - 1]);
+              const text = set.warmup ? 'W' : set.type === 'drop' ? 'D' : `${k}${set.type === 'failure' ? 'F' : ''}${up ? '↑' : ''}`;
               return (
-                <Text style={[styles.setNum, set.warmup && { color: colors.sand }, up && { color: colors.latte }]}>
-                  {set.warmup ? 'W' : up ? `${k}↑` : k}
+                <Text style={[styles.setNum, (set.warmup || set.type === 'drop') && { color: colors.sand }, up && { color: colors.latte }]}>
+                  {text}
                 </Text>
               );
             })()}
@@ -347,7 +397,13 @@ function ExerciseCard({
 
       <Row style={{ justifyContent: 'space-between', marginTop: space(2) }}>
         <Pressable
-          onPress={() => onChange((e) => ({ ...e, sets: [...e.sets, { ...e.sets[e.sets.length - 1], warmup: false, done: false }] }))}
+          onPress={() =>
+            onChange((e) => {
+              const last = e.sets[e.sets.length - 1];
+              // after a drop set, the next one is usually another drop
+              return { ...e, sets: [...e.sets, { ...last, warmup: false, type: last?.type === 'drop' ? 'drop' : undefined, done: false }] };
+            })
+          }
           style={styles.smallBtn}
         >
           <Text style={styles.smallBtnText}>+ Add set</Text>
@@ -358,6 +414,13 @@ function ExerciseCard({
           </Pressable>
         ) : null}
       </Row>
+      {onToggleSuperset ? (
+        <Pressable onPress={onToggleSuperset} style={[styles.smallBtn, { alignSelf: 'flex-start' }]} hitSlop={6}>
+          <Text style={[styles.smallBtnText, { color: linkedToNext ? colors.textMuted : colors.latte }]}>
+            {linkedToNext ? '⛓ Unlink from next exercise' : '⛓ Superset with next exercise'}
+          </Text>
+        </Pressable>
+      ) : null}
     </Card>
   );
 }
@@ -459,6 +522,7 @@ const styles = StyleSheet.create({
   last: { fontFamily: fonts.body, fontSize: 12, color: colors.latteDeep, marginTop: 4 },
   setNumWrap: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   warmupBadge: { borderWidth: 1, borderColor: 'rgba(169,155,136,0.5)' },
+  superset: { fontFamily: fonts.bodyMedium, fontSize: 10, letterSpacing: 1.4, color: colors.latte, marginBottom: 2 },
   setNum: { fontFamily: fonts.bodyBold, color: colors.textMuted, textAlign: 'center' },
   num: {
     flex: 1,

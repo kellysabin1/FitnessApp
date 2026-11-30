@@ -1,8 +1,18 @@
 import type { BodyEntry, SetEntry, Workout } from './store';
 import { todayKey } from './store';
 
-/** A set that counts: completed and not a warm-up. */
+/** A set that counts: completed and not a warm-up (drop sets and sets to failure count). */
 export const counts = (s: SetEntry) => s.done && !s.warmup;
+/** A numbered working set — what "last time" comparisons line up (warm-ups and drop sets aren't). */
+export const isWorkingSet = (s: SetEntry) => !s.warmup && s.type !== 'drop';
+
+/** What tapping a set's number cycles through: working → warm-up → drop → to failure → working. */
+export function nextSetKind(s: SetEntry): Pick<SetEntry, 'warmup' | 'type'> {
+  if (s.warmup) return { warmup: false, type: 'drop' };
+  if (s.type === 'drop') return { warmup: false, type: 'failure' };
+  if (s.type === 'failure') return { warmup: false, type: undefined };
+  return { warmup: true, type: undefined };
+}
 
 export const epley1RM = (weightKg: number, reps: number) => (reps <= 1 ? weightKg : weightKg * (1 + reps / 30));
 
@@ -128,7 +138,7 @@ export function previousSession(workouts: Workout[], name: string, excludeId?: s
   for (const w of finished(workouts)) {
     if (w.id === excludeId) continue;
     const ex = w.exercises.find((e) => e.name === name);
-    const sets = ex?.sets.filter(counts) ?? [];
+    const sets = ex?.sets.filter((x) => counts(x) && isWorkingSet(x)) ?? [];
     if (sets.length) return { date: w.startedAt, sets };
   }
   return undefined;
@@ -136,7 +146,7 @@ export function previousSession(workouts: Workout[], name: string, excludeId?: s
 
 /** Did this set beat the same set last time? Heavier, or same weight for more reps (reps only if no weight). */
 export function beats(now: SetEntry, prev?: SetEntry) {
-  if (!prev || !now.done || now.warmup || !now.reps) return false;
+  if (!prev || !now.done || !isWorkingSet(now) || !now.reps) return false;
   const w = now.weightKg ?? 0;
   const pw = prev.weightKg ?? 0;
   if (w > pw + 0.01) return true;

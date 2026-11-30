@@ -53,6 +53,11 @@ export interface Profile {
 export interface SetEntry {
   /** warm-up sets don't count toward volume, PRs, set counts, comparisons or challenges */
   warmup?: boolean;
+  /**
+   * 'drop' = a drop set (weight lowered straight after the previous set): counts toward volume and set
+   * counts, but isn't numbered or compared with last time. 'failure' = a working set taken to failure.
+   */
+  type?: 'drop' | 'failure';
   reps?: number;
   weightKg?: number;
   seconds?: number;
@@ -67,6 +72,8 @@ export interface WorkoutExercise {
   kind: ExerciseKind;
   sets: SetEntry[];
   note?: string;
+  /** exercises sharing an id are done as a superset (back to back) */
+  supersetId?: string;
 }
 
 export interface Workout {

@@ -25,7 +25,7 @@ export const SLIDES: Slide[] = [
     points: [
       'Start a workout from Today or Train — empty, from a template, or from your split.',
       'Tap ✓ on each set as you finish it. Only ticked sets count — for your stats, your PRs and challenge points.',
-      'Tap a set number to mark it as a warm-up (W) or a drop set (D) — those don’t count as working sets.',
+      'Tap a set number to mark it as a warm-up (W), a drop set (D) or a set to failure (F). Warm-ups don’t count; “Superset with next exercise” links two moves done back to back.',
       'The “Last time” line shows what you did before; ↑ marks a set that beat it.',
       'Forgot to log live? “Log one I already did” adds it after the fact.',
     ],

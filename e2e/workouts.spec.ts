@@ -104,3 +104,39 @@ test('only one workout in progress: starting another drops an empty one', async 
   expect(ws).toHaveLength(1);
   expect(ws[0].id).not.toBe('e0');
 });
+
+test('set types: tapping a set number cycles warm-up → drop → to failure → working', async ({ page, seed, store }) => {
+  await seed({ workouts: [hipThrusts()] }, '/train');
+  await page.getByText('Glutes & hamstrings').first().click();
+  const num = page.getByLabel('Working set. Tap to mark as warm-up').first();
+  await num.click();
+  await expect(page.getByText('W', { exact: true })).toBeVisible();
+  await page.getByLabel('Warm-up set. Tap to make it a drop set').click();
+  await expect(page.getByText('D', { exact: true })).toBeVisible();
+  await page.getByLabel('Drop set. Tap to mark as to failure').click();
+  await expect(page.getByText('1F', { exact: true })).toBeVisible();
+  await expect.poll(async () => (await store()).workouts[0].exercises[0].sets[0]).toMatchObject({ type: 'failure', warmup: false });
+  await page.getByLabel('Set to failure. Tap to make it a working set').click();
+  await expect.poll(async () => (await store()).workouts[0].exercises[0].sets[0].type).toBeUndefined();
+});
+
+test('supersets: link two exercises, then unlink them', async ({ page, seed, store }) => {
+  const w = {
+    id: 'live',
+    title: 'Upper',
+    startedAt: new Date().toISOString(),
+    exercises: [
+      { id: 'a', name: 'Bicep Curl', category: 'strength', kind: 'weighted', sets: [{ reps: 10, done: false }] },
+      { id: 'b', name: 'Tricep Rope Pushdown', category: 'strength', kind: 'weighted', sets: [{ reps: 10, done: false }] },
+    ],
+  };
+  await seed({ workouts: [w] }, '/workout/live');
+  await page.getByText('⛓ Superset with next exercise').click();
+  await expect(page.getByText('Superset A', { exact: true })).toHaveCount(2);
+  const ex = (await store()).workouts[0].exercises;
+  expect(ex[0].supersetId).toBeTruthy();
+  expect(ex[1].supersetId).toBe(ex[0].supersetId);
+  await page.getByText('⛓ Unlink from next exercise').click();
+  await expect(page.getByText('Superset A', { exact: true })).toHaveCount(0);
+  await expect.poll(async () => (await store()).workouts[0].exercises.every((e: any) => !e.supersetId)).toBe(true);
+});

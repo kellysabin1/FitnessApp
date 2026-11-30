@@ -17,6 +17,7 @@ export function addPlannedExercises(workoutId: string, planned: PlannedExercise[
           seconds: s.seconds,
           distanceKm: s.distanceKm,
           warmup: s.warmup,
+          type: s.type,
           done: false,
         }))
       : Array.from({ length: Math.max(1, Math.min(10, p.sets ?? (def.category === 'cardio' ? 1 : 3))) }, () => ({
