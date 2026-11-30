@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { generateSplit } from '@/src/coach';
+import { CoachGate } from '@/src/components/CoachGate';
 import { Body, Button, Card, Chip, Eyebrow, Field, H2, Icon, type IconName, Row, Screen } from '@/src/components/ui';
 import { byGoals, makeSplitFromStarter, STARTER_SPLITS } from '@/src/splits';
 import { uid, useStore } from '@/src/store';
@@ -110,72 +111,84 @@ export default function NewSplit() {
     );
   }
 
-  // AI
+  // AI — only once the coach can actually be used, so nobody types out a request for nothing
   return (
     <Screen padTop={false} contentStyle={{ gap: space(5), paddingBottom: space(16) }}>
-      <View style={{ gap: space(2) }}>
-        <Text style={label}>Workouts per week</Text>
-        <Row gap={2}>
-          {[2, 3, 4, 5, 6].map((d) => (
-            <Chip key={d} label={String(d)} active={days === d} onPress={() => setDays(d)} />
-          ))}
-        </Row>
-      </View>
-      <Field
-        label="Anything specific? (optional)"
-        value={request}
-        onChangeText={(t) => setRequest(t.slice(0, 500))}
-        placeholder="e.g. 45 minutes max, one Pilates day, no barbell squats"
-        multiline
-      />
-      <Button
-        title={draft ? 'Try again' : 'Build my split'}
-        icon="sparkles"
-        loading={busy}
-        onPress={generate}
-        variant={draft ? 'secondary' : 'primary'}
-      />
-      {busy ? (
-        <Row gap={2}>
-          <ActivityIndicator color={colors.latte} />
-          <Body muted style={{ fontSize: 13 }}>
-            Designing your split — this can take up to a minute.
-          </Body>
-        </Row>
-      ) : null}
-      {err ? <Body style={{ color: colors.sand, fontSize: 14 }}>{err}</Body> : null}
-      {draft ? (
-        <View style={{ gap: space(3) }}>
-          <H2>{draft.name}</H2>
-          {draft.notes ? (
-            <Body muted style={{ fontSize: 14 }}>
-              {draft.notes}
+      <CoachGate
+        alternatives={
+          <>
+            <Body muted style={{ fontSize: 13 }}>
+              Or skip the coach:
             </Body>
-          ) : null}
-          {draft.workouts.map((w, i) => (
-            <Card key={w.id} style={{ padding: space(4) }}>
-              <Text style={{ fontFamily: fonts.display, fontSize: 20, color: colors.cream }}>
-                {i + 1}. {w.title}
-              </Text>
-              {w.focus ? (
-                <Body muted style={{ fontSize: 13 }}>
-                  {w.focus}
-                </Body>
-              ) : null}
-              {w.exercises.map((e, k) => (
-                <Text key={k} style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted, marginTop: 2 }}>
-                  {e.name}{' '}
-                  <Text style={{ color: colors.textFaint }}>
-                    {e.sets} × {e.reps}
-                  </Text>
-                </Text>
-              ))}
-            </Card>
-          ))}
-          <Button title="Save & make active" icon="checkmark" onPress={() => keep(draft, true)} />
-          <Button title="Save without activating" variant="ghost" small onPress={() => keep(draft, false)} />
+            <Button small variant="secondary" title="Start from a ready-made split" onPress={() => setMode('starter')} />
+            <Button small variant="ghost" title="Build your own" onPress={() => setMode('own')} />
+          </>
+        }
+      >
+        <View style={{ gap: space(2) }}>
+          <Text style={label}>Workouts per week</Text>
+          <Row gap={2}>
+            {[2, 3, 4, 5, 6].map((d) => (
+              <Chip key={d} label={String(d)} active={days === d} onPress={() => setDays(d)} />
+            ))}
+          </Row>
         </View>
-      ) : null}
+        <Field
+          label="Anything specific? (optional)"
+          value={request}
+          onChangeText={(t) => setRequest(t.slice(0, 500))}
+          placeholder="e.g. 45 minutes max, one Pilates day, no barbell squats"
+          multiline
+        />
+        <Button
+          title={draft ? 'Try again' : 'Build my split'}
+          icon="sparkles"
+          loading={busy}
+          onPress={generate}
+          variant={draft ? 'secondary' : 'primary'}
+        />
+        {busy ? (
+          <Row gap={2}>
+            <ActivityIndicator color={colors.latte} />
+            <Body muted style={{ fontSize: 13 }}>
+              Designing your split — this can take up to a minute.
+            </Body>
+          </Row>
+        ) : null}
+        {err ? <Body style={{ color: colors.sand, fontSize: 14 }}>{err}</Body> : null}
+        {draft ? (
+          <View style={{ gap: space(3) }}>
+            <H2>{draft.name}</H2>
+            {draft.notes ? (
+              <Body muted style={{ fontSize: 14 }}>
+                {draft.notes}
+              </Body>
+            ) : null}
+            {draft.workouts.map((w, i) => (
+              <Card key={w.id} style={{ padding: space(4) }}>
+                <Text style={{ fontFamily: fonts.display, fontSize: 20, color: colors.cream }}>
+                  {i + 1}. {w.title}
+                </Text>
+                {w.focus ? (
+                  <Body muted style={{ fontSize: 13 }}>
+                    {w.focus}
+                  </Body>
+                ) : null}
+                {w.exercises.map((e, k) => (
+                  <Text key={k} style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted, marginTop: 2 }}>
+                    {e.name}{' '}
+                    <Text style={{ color: colors.textFaint }}>
+                      {e.sets} × {e.reps}
+                    </Text>
+                  </Text>
+                ))}
+              </Card>
+            ))}
+            <Button title="Save & make active" icon="checkmark" onPress={() => keep(draft, true)} />
+            <Button title="Save without activating" variant="ghost" small onPress={() => keep(draft, false)} />
+          </View>
+        ) : null}
+      </CoachGate>
     </Screen>
   );
 }

@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { generateTargetPlan } from '@/src/coach';
+import { CoachGate } from '@/src/components/CoachGate';
 import { LineChart } from '@/src/components/charts';
 import { ProgressBar, StatusPill } from '@/src/components/TargetCard';
 import { Body, Button, Card, Divider, Eyebrow, Field, Icon, Row, Screen, SectionHeader, Stat } from '@/src/components/ui';
@@ -350,25 +351,26 @@ export default function TargetScreen() {
         ) : null}
 
         {t.status === 'active' ? (
-          <>
-            <Button
-              title={t.plan ? 'Rebuild my plan' : 'Build my plan'}
-              icon="sparkles"
-              variant={t.plan ? 'ghost' : 'primary'}
-              loading={busy}
-              style={{ marginTop: space(4) }}
-              onPress={plan}
-            />
-            {busy ? (
-              <Row gap={2} style={{ marginTop: space(2) }}>
-                <ActivityIndicator color={colors.latte} />
-                <Body muted style={{ fontSize: 13 }}>
-                  Building your plan — this can take up to a minute.
-                </Body>
-              </Row>
-            ) : null}
-            {err ? <Body style={{ color: colors.sand, fontSize: 14, marginTop: space(2) }}>{err}</Body> : null}
-          </>
+          <View style={{ marginTop: space(4) }}>
+            <CoachGate>
+              <Button
+                title={t.plan ? 'Rebuild my plan' : 'Build my plan'}
+                icon="sparkles"
+                variant={t.plan ? 'ghost' : 'primary'}
+                loading={busy}
+                onPress={plan}
+              />
+              {busy ? (
+                <Row gap={2} style={{ marginTop: space(2) }}>
+                  <ActivityIndicator color={colors.latte} />
+                  <Body muted style={{ fontSize: 13 }}>
+                    Building your plan — this can take up to a minute.
+                  </Body>
+                </Row>
+              ) : null}
+              {err ? <Body style={{ color: colors.sand, fontSize: 14, marginTop: space(2) }}>{err}</Body> : null}
+            </CoachGate>
+          </View>
         ) : null}
 
         {t.history.length ? (

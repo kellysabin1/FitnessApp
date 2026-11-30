@@ -117,6 +117,7 @@ test('lift target: start filled from the log, stored in kg, on track at baseline
   await page.getByPlaceholder('—').last().fill('155');
   await page.getByText('8 weeks', { exact: true }).click();
   await page.getByText('Create target').click();
+  await page.getByRole('button', { name: 'Allow the AI coach' }).click();
   await expect(page.getByText('Build my plan')).toBeVisible();
   await expect(page.getByText('On track')).toBeVisible();
   const t = (await store()).targets[0];
@@ -149,4 +150,33 @@ test('custom target: check-in moves progress; editing keeps history and retitles
   expect(t.title).toBe('10 pull-ups');
   await page.goto('/progress');
   await expect(page.getByText('10 pull-ups', { exact: true }).filter({ visible: true })).toBeVisible();
+});
+
+test('AI split: asks to allow the coach before showing the form, then keeps you on the page', async ({ page, seed, store }) => {
+  await seed({}, '/split-new'); // this account hasn't allowed the AI coach yet
+  await page.getByText('Let your coach build it', { exact: true }).click();
+  await expect(page.getByText('First, allow the AI coach')).toBeVisible();
+  // nothing to type into yet — so nothing can be lost
+  await expect(page.getByLabel('Anything specific? (optional)', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Start from a ready-made split')).toBeVisible();
+  await page.getByRole('button', { name: 'Allow the AI coach' }).click();
+  const box = page.getByLabel('Anything specific? (optional)', { exact: true });
+  await expect(box).toBeVisible();
+  await box.fill('45 minutes max');
+  await expect(box).toHaveValue('45 minutes max');
+  expect((await store()).consents.ai_coach?.granted).toBe(true);
+});
+
+test('target plan: the coach button waits for the coach to be allowed', async ({ page, seed }) => {
+  await seed({ workouts: [logged] }, '/target-new');
+  await page.getByText('Lift', { exact: true }).click();
+  await page.getByPlaceholder('Search, e.g. hip thrust').fill('hip thr');
+  await page.getByText('Hip Thrust', { exact: true }).first().click();
+  await page.getByPlaceholder('—').last().fill('155');
+  await page.getByText('8 weeks', { exact: true }).click();
+  await page.getByText('Create target').click();
+  await expect(page.getByText('First, allow the AI coach')).toBeVisible();
+  await expect(page.getByText('Build my plan')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Allow the AI coach' }).click();
+  await expect(page.getByText('Build my plan')).toBeVisible();
 });

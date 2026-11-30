@@ -42,6 +42,7 @@ test.describe('voice to text', () => {
   test('dictation adds to what is already typed', async ({ page, seed }) => {
     await seed({}, '/split-new');
     await page.getByText('Let your coach build it', { exact: true }).click();
+    await page.getByRole('button', { name: 'Allow the AI coach' }).click();
     const box = page.getByLabel('Anything specific? (optional)', { exact: true });
     await box.fill('45 minutes max.');
     await say(page, 'no barbell squats');

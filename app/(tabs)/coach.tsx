@@ -5,7 +5,8 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Body, Button, Card, Display, Eyebrow, H2, Icon, Italic, Row, tap } from '@/src/components/ui';
 import { askCoach, generatePlan } from '@/src/coach';
-import { hasConsent, recordConsent } from '@/src/consent';
+import { hasConsent } from '@/src/consent';
+import { CoachConsentBody } from '@/src/components/CoachGate';
 import { Dictate } from '@/src/components/VoiceButton';
 import { appendDictation } from '@/src/voice';
 import { useStore } from '@/src/store';
@@ -323,14 +324,6 @@ const LOCKED: Record<Locked, { eyebrow: string; title: string; body: string; cta
 
 /** First use of the coach (REP-6): say exactly what's sent to Anthropic, and only continue with a yes. */
 function CoachConsent({ insetTop }: { insetTop: number }) {
-  const [busy, setBusy] = useState(false);
-  const items = [
-    'Your profile: name, age, sex, height, goals, experience, equipment, injuries or preferences you’ve typed in',
-    'Weight and body-fat entries, and your targets and current split',
-    'Your recent workouts and estimated maxes',
-    'A 7-day summary from connected wearables (sleep, heart rate, HRV, steps)',
-    'What you type in the chat — and, if rep. can’t understand a set you log by voice on its own, that one sentence',
-  ];
   return (
     <LinearGradient colors={gradients.screen} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingTop: insetTop + space(4), paddingHorizontal: space(5), paddingBottom: space(28) }}>
@@ -339,34 +332,7 @@ function CoachConsent({ insetTop }: { insetTop: number }) {
           Before we <Italic>start.</Italic>
         </Display>
         <Card tone="satin" style={{ marginTop: space(6), gap: space(3) }}>
-          <Row gap={2}>
-            <Icon name="shield-checkmark-outline" size={15} color={colors.latte} />
-            <Eyebrow color={colors.latte}>What the coach uses</Eyebrow>
-          </Row>
-          <Body>
-            Each time you ask the coach something, rep. sends this to Anthropic’s Claude AI so it can answer with your data in mind:
-          </Body>
-          {items.map((t) => (
-            <Body key={t} muted style={{ fontSize: 14 }}>
-              · {t}
-            </Body>
-          ))}
-          <Body muted style={{ fontSize: 13 }}>
-            Anthropic processes it for rep. and may not use it to train its models. rep.’s server doesn’t keep it, and your chat stays on
-            this phone. You can turn the coach off any time in You → Privacy & your data.
-          </Body>
-          <Button
-            title="Allow the AI coach"
-            icon="checkmark"
-            loading={busy}
-            style={{ marginTop: space(2) }}
-            onPress={async () => {
-              setBusy(true);
-              await recordConsent('ai_coach');
-              setBusy(false);
-            }}
-          />
-          <Button title="Read the Privacy Policy" variant="ghost" small onPress={() => router.push('/privacy')} />
+          <CoachConsentBody />
           <Body muted style={{ fontSize: 13 }}>
             Not now? Everything else in rep. works without it.
           </Body>
