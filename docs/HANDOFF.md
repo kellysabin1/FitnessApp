@@ -12,6 +12,8 @@ _Last updated: 2026-11-30 (after the code review fixes: challenge invites, "a wo
 Start the new Claude Code session on the web/app with:
 
 - **Repository:** `kellysabin1/FitnessApp` (branch `main`)
+- **`main` is protected (owner's decision, 2026-12-02):** no direct pushes. Work on a branch, open a PR, and the
+  owner merges once all CI checks are green. Render and over-the-air updates only ever ship what's on `main`.
 - **Environment:** **FitnessApp** (not "Default")
 
 That environment already has everything the work needs:
