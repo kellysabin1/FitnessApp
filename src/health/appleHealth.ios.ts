@@ -5,10 +5,12 @@ import {
   getMostRecentQuantitySample,
   isHealthDataAvailable,
   queryCategorySamples,
+  queryQuantitySamples,
   queryStatisticsForQuantity,
   requestAuthorization,
 } from '@kingstinct/react-native-healthkit';
 import type { HealthDay } from '../store';
+import { bestStepTotal } from './steps';
 import { todayKey } from '../store';
 
 export const appleHealthSupported = true;
@@ -46,7 +48,7 @@ export async function fetchAppleHealthDays(days = 7): Promise<HealthDay[]> {
     const { start, end } = dayRange(i);
     const filter = { date: { startDate: start, endDate: end } };
     const [steps, energy, rhr, hrv] = await Promise.all([
-      queryStatisticsForQuantity('HKQuantityTypeIdentifierStepCount', ['cumulativeSum'], { filter, unit: 'count' }).catch(() => undefined),
+      stepsForDay(filter),
       queryStatisticsForQuantity('HKQuantityTypeIdentifierActiveEnergyBurned', ['cumulativeSum'], { filter, unit: 'kcal' }).catch(
         () => undefined,
       ),
@@ -59,7 +61,7 @@ export async function fetchAppleHealthDays(days = 7): Promise<HealthDay[]> {
     ]);
     out.push({
       date: todayKey(start),
-      steps: round(steps?.sumQuantity?.quantity),
+      steps: round(steps),
       activeKcal: round(energy?.sumQuantity?.quantity),
       restingHr: round(rhr?.averageQuantity?.quantity),
       hrvMs: round(hrv?.averageQuantity?.quantity),
@@ -68,6 +70,20 @@ export async function fetchAppleHealthDays(days = 7): Promise<HealthDay[]> {
     });
   }
   return out;
+}
+
+/**
+ * Steps for one day. Apple Health's own total de-duplicates overlapping sources by a priority list that
+ * usually puts the iPhone first — so steps from a ring (RingConn) worn while the phone sits on a desk get
+ * dropped. Instead, total each source (iPhone, RingConn, Watch…) separately and use the biggest, falling
+ * back to Apple's total if that's higher (e.g. phone on a run, ring off). Never adds sources together.
+ */
+export async function stepsForDay(filter: { date: { startDate: Date; endDate: Date } }): Promise<number | undefined> {
+  const [samples, merged] = await Promise.all([
+    queryQuantitySamples('HKQuantityTypeIdentifierStepCount', { filter, unit: 'count', limit: 0 }).catch(() => []),
+    queryStatisticsForQuantity('HKQuantityTypeIdentifierStepCount', ['cumulativeSum'], { filter, unit: 'count' }).catch(() => undefined),
+  ]);
+  return bestStepTotal(samples, merged?.sumQuantity?.quantity);
 }
 
 /** Sleep for the night that ends on `day` (6pm previous day → 6pm `day`). */
