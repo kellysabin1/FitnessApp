@@ -1,0 +1,81 @@
+# CI (REP-8): every pull request and every push to main runs the same checks as docs/HANDOFF.md §4.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, types, format, server tests, audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: server
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run format:check
+      - name: Server unit tests
+        run: npm test
+        working-directory: server
+      - name: Server build
+        run: npm run build
+        working-directory: server
+      - name: Security audit (production dependencies, fail on high/critical)
+        run: |
+          npm audit --omit=dev --audit-level=high
+          (cd server && npm audit --omit=dev --audit-level=high)
+
+  database:
+    name: Database security tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # test-db.sh upgrades from the previous commit's schema
+      - run: npm run test:db
+        env:
+          PG_BIN: /usr/lib/postgresql/16/bin
+
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e -- --trace off
+        env:
+          CI: 'true'
+      - name: Screenshots of failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7

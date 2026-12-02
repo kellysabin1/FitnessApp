@@ -42,13 +42,15 @@ Three runtime tiers, all managed SaaS, no servers we patch ourselves:
 - **Web delivery:** `expo export --platform web` → static SPA (`output: "single"`), Render rewrite
   `/* → /index.html`. PWA bits in `public/`: `index.html` template (iOS standalone meta), `manifest.json`,
   icons, and `sw.js` (service worker for Web Push).
-- **Native-only integrations (code complete, untested on device):**
+- **Native-only integrations** (iPhone app on TestFlight; Apple Health verified on device 2026-12-02, Oura not yet):
   - Apple Health via `@kingstinct/react-native-healthkit` 16 (Nitro modules). RingConn data arrives
     through HealthKit — RingConn has no public API. Platform split via `appleHealth.ios.ts` / `appleHealth.ts`.
   - Oura API v2 via OAuth 2.0 authorization-code flow (`expo-auth-session`); token exchange/refresh is
     proxied through the server so the client secret never ships in the binary.
-  - Both require a dev/production build (`eas.json` profiles exist; bundle ID `com.kellysabin.rep`), which
-    requires an Apple Developer Program membership.
+  - Both require a dev/production build (`eas.json` profiles; bundle ID `com.kellysabin.rep`), built with EAS
+    and uploaded to TestFlight. JavaScript-only changes ship over the air with `expo-updates` (fingerprint runtime).
+  - Steps: Apple Health's merged total favours the iPhone, so `src/health/steps.ts` uses the single source with the
+    most steps that day (e.g. RingConn) and never adds sources together.
 
 - **Training model (`src/training.ts`):** a _split_ is an ordered list of workouts; "Up next" is the workout after
   the last finished one from that split (rolling — a missed day doesn't skip anything). A _target_ stores start,
@@ -88,8 +90,8 @@ Three runtime tiers, all managed SaaS, no servers we patch ourselves:
   day, last sent day). `due_reminders()` (service-role only) picks people whose local time is within 3 h
   after their reminder time, who haven't been reminded today, aren't on a rest day and have no workout with
   today's `local_day`; unknown time zones are skipped via `local_now()`. The schedule lives in the database
-  (`supabase/jobs.sql`: pg_cron every 15 min → pg_net POST), so it works while the free Render
-  instance sleeps — the call wakes it. The server marks the day sent _before_ sending (never twice), adds
+  (`supabase/jobs.sql`: pg*cron every 15 min → pg_net POST), so it works while the free Render
+  instance sleeps — the call wakes it. The server marks the day sent \_before* sending (never twice), adds
   "Up next" from the active split, sends Web Push, and email via Resend when `RESEND_API_KEY` is set.
 - **Push:** `web-push` (VAPID). Keys are generated on first use and stored in `app_secrets` (service-role
   only), so there's nothing to configure. Anti-abuse: caller must be the author, items must be < 10 min
@@ -190,8 +192,8 @@ Original notes: last-write-wins on `updatedAt`. On save: upsert workouts changed
 protection on `main`. 7. **Playwright scripts aren't committed** yet. → Move them into `e2e/` and run in CI. 8. **No linter configured** (`expo lint` not set up). → Add ESLint. 9. **Single environment.** → Add a staging Supabase project + Render preview environments. 10. **No observability** beyond Render logs. → Error tracking (e.g. Sentry) for app and server. 11. **Free-tier limits:** Render cold starts; Supabase pauses idle projects and has limited backups. →
 Paid tiers ($7/mo Render, $25/mo Supabase incl. daily backups) before real users depend on it. 12. **Migrations are manual.** → Supabase CLI migrations applied in CI.
 
-**Product dependencies** 13. Apple Developer Program ($99/yr) blocks: native build, HealthKit/RingConn, Oura, App Store. Native
-integrations are code-complete but **unverified on device**.
+**Product dependencies** 13. Apple Developer Program: ✅ in place; the native build is on TestFlight and
+Apple Health/RingConn work on device. Oura is unverified on device; App Store release not done yet.
 
 ## Privacy & security additions (v8)
 

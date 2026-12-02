@@ -71,7 +71,8 @@ rep-coach address.
 - **Render** — hosting the app and coach
 - **Supabase** — the database
 - **Anthropic Console** — the AI (has your spend limit)
-- _(later)_ **Apple Developer** — needed for the real iPhone app
+- **Apple Developer / App Store Connect** — the real iPhone app (TestFlight)
+- **Expo (EAS)** — builds the iPhone app and sends over-the-air updates
 
 ## What's where in the code
 
@@ -93,8 +94,9 @@ public/       website extras (home-screen icon, notification helper)
 on the Progress tab, daily workout reminders (push) with rest days, AI coach, accounts,
 friends, challenges (any-workout or group-plan), leaderboards, feed, reactions, nudges, notifications.
 
-**Needs the $99 Apple Developer account:** the real iPhone app, which unlocks **Apple Health,
-RingConn and Oura** data, plus App Store distribution.
+**iPhone app (TestFlight):** the real iPhone app reads **Apple Health**, including **RingConn** data (steps use
+whichever device counted the most that day). Oura sign-in is built but not tried on a phone yet. Still to do:
+App Store release.
 
 **Before inviting strangers / going public:** a privacy policy and terms (you handle health data),
 licensed versions of any Pinterest images, and possibly paid hosting plans.
