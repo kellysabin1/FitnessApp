@@ -12,6 +12,8 @@ _Last updated: 2026-11-30 (after the code review fixes: challenge invites, "a wo
 Start the new Claude Code session on the web/app with:
 
 - **Repository:** `kellysabin1/FitnessApp` (branch `main`)
+- **`main` is protected (owner's decision, 2026-12-02):** no direct pushes. Work on a branch, open a PR, and the
+  owner merges once all CI checks are green. Render and over-the-air updates only ever ship what's on `main`.
 - **Environment:** **FitnessApp** (not "Default")
 
 That environment already has everything the work needs:
@@ -168,8 +170,9 @@ Note: if this session starts on the "Default" environment, Supabase's API is unr
 Next, in the owner's agreed order (2026-11-30, see BACKLOG "Round 4"): gender, tutorial, built-in challenges,
 drop/supersets and the data-heavy Progress page are **done**. Remaining from her list:
 
-1. **REP-27** more coach features — waiting on the owner's wish list.
-2. **REP-8** CI (GitHub Actions running the commands in §4) + branch protection.
+1. **REP-29** coach remembers preferences, then **REP-30** coach suggests improvements from full workout history
+   (owner's coach wish list, 2026-12-02).
+2. ~~**REP-8** CI~~ ✅ `.github/workflows/ci.yml` runs on every PR and push to `main`; check it's green before merging.
 3. Later: **REP-4** email verification + CAPTCHA + email reminders (needs a free **Resend** account — owner signs up;
    `RESEND_API_KEY` + `REMINDER_FROM` in Render `rep-coach` env; sending is already built in `server/src/reminders.ts`),
    REP-12 staging, REP-26 Apple Health import ($99 Apple Developer account + native build), REP-28 meals, REP-22 meal

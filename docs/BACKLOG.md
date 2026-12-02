@@ -156,7 +156,7 @@ require clear disclosure and consent.
 
 ## Epic D — Delivery pipeline & quality
 
-### REP-8 · CI pipeline + branch protection
+### REP-8 · CI pipeline + branch protection — ✅ CI added (`.github/workflows/ci.yml`: lint, types, format, server tests + build, `npm audit` high/critical, database tests, e2e; Dependabot weekly). Branch protection: see HANDOFF §8.
 
 **Type:** DevOps · **Priority:** P0 · **Size:** M · **Depends on:** REP-9, REP-10 (can land incrementally)
 
@@ -230,7 +230,7 @@ require clear disclosure and consent.
 ## Not in this batch (tracked for later)
 
 - Upgrade hosting tiers before real users depend on the app (Render no-sleep, Supabase backups/no pausing).
-- Native iOS build + on-device verification of HealthKit/RingConn/Oura (blocked on Apple Developer Program).
+- ~~Native iOS build + on-device verification of HealthKit/RingConn~~ ✅ 2026-12-02 (Oura still untested on device).
 
 ---
 
@@ -486,15 +486,26 @@ no button for it.
 
 ## Epic K — Data & intelligence
 
-### REP-26 · Import data from health apps
+### REP-26 · Import data from health apps — ✅ Apple Health part done (native iPhone app on TestFlight since 2026-12-02)
 
-**Type:** Feature · **Priority:** TBD · **Size:** L · **Depends on:** native iOS build (Apple Developer Program) for HealthKit
+**Type:** Feature · **Priority:** TBD · **Size:** L · **Depends on:** —
 
-**Today:** Apple Health (incl. RingConn) and Oura are code-complete but only work in the native app.
+**Done**
 
-**Draft scope (to confirm)**
+- Native iPhone build via EAS → TestFlight (Apple Developer Program in place); over-the-air JS updates with `expo-updates`.
+- Apple Health connects on the owner's iPhone: steps, sleep, resting HR, HRV, active calories, weigh-ins.
+- RingConn comes in through Apple Health (RingConn has no public API, re-checked 2026-12-02). Steps use the single
+  device that counted the most that day instead of Apple's merged total, which favours the iPhone
+  (`src/health/steps.ts`, tested in `e2e/steps.spec.ts`).
 
-- Ship the native build so Apple Health / RingConn / Oura actually run.
+**Left (only if wanted)**
+
+- Oura sign-in is built but not yet tried on a real phone (owner uses RingConn).
+- Android / Google Health Connect — no Android build exists; owner to decide if Android is in scope.
+- More RingConn metrics from Apple Health (blood oxygen, respiratory rate, skin temperature) — owner said not needed for now.
+
+**Later ideas**
+
 - Additional sources to evaluate: Strava, Garmin, Fitbit/Google Health Connect, Whoop, Strong/Hevy CSV import
   (bring over past workout history).
 - One-time history import vs. ongoing sync per source.
@@ -513,9 +524,57 @@ no button for it.
 **Today:** chat + weekly plan (focus, recommendations, step goal, recovery) using profile, goals, recent
 workouts, PRs and wearable data.
 
-**Placeholder** — product owner to describe what's missing. Candidate ideas: turn a coach plan into a
+**Owner's priorities (2026-12-02):** memory of preferences → **REP-29**; suggestions from historical workout data
+to reach goals → **REP-30**. Other ideas, not prioritised: Candidate ideas: turn a coach plan into a
 startable workout or a challenge plan in one tap; coach adjusts weights/reps set-by-set during a workout;
 proactive weekly check-in notification; uses goals from REP-16; remembers preferences between chats.
+
+### REP-29 · Coach remembers your preferences
+
+**Type:** Feature · **Priority:** Next (owner, 2026-12-02) · **Size:** M · **Depends on:** REP-27, REP-6 (privacy wording)
+
+**Today:** the coach only sees the last 20 chat messages, so anything said earlier ("bad left knee", "no
+barbell at home", "I hate burpees", "mornings only, 45 min max") is forgotten.
+
+**Scope**
+
+- A short **"What your coach knows about you"** list (preferences, injuries/limits, equipment, schedule, likes /
+  dislikes), stored with the account and sent with every coach request.
+- The coach proposes new memories from chat ("Remember that you train mornings only?"); nothing is saved
+  without the user tapping **Save**. Users can view, edit and delete each item (You → Coach memory).
+- Plans, splits and target plans respect saved preferences (e.g. never program an exercise the user dislikes or
+  can't do).
+
+**Acceptance criteria**
+
+- [ ] After saving "no barbell", a new weekly plan and an AI split contain no barbell exercises.
+- [ ] Each memory can be edited and deleted; deleting removes it from the next coach request.
+- [ ] Memories are owner-only in the database (RLS check added) and included in data export / account deletion.
+- [ ] Privacy policy and `docs/PRIVACY.md` list the new data.
+
+### REP-30 · Coach uses your full workout history to suggest improvements
+
+**Type:** Feature · **Priority:** Next (owner, 2026-12-02) · **Size:** M–L · **Depends on:** REP-16 (targets), REP-29
+
+**Today:** the coach sees the last 12 workouts and the top 10 PRs, so it can't spot longer-term patterns.
+
+**Scope**
+
+- Summarise the user's whole history on the phone before sending it (minimum data, no raw logs): per main lift the
+  trend over 4 / 12 / 26 weeks, stalls (no progress in 3+ weeks), weekly volume per muscle group, training
+  frequency and consistency, missed planned workouts, and step/sleep trends.
+- Coach gives **specific, goal-linked suggestions**, e.g. "Squat has stalled for 4 weeks: drop to 3×5 at 85% and
+  add a pause squat", "Glutes get half the volume of quads for your glute goal", "You miss Friday workouts: move
+  Lower B to Saturday".
+- A **"How to improve"** card on Progress (refreshed weekly or on demand) with 2–4 suggestions, each with a
+  one-tap action where possible (update the split, adjust a target, add an exercise).
+
+**Acceptance criteria**
+
+- [ ] With seeded history containing a 4-week squat stall, the coach names the stall and suggests a fix.
+- [ ] Every suggestion links to the user's goal or a target and cites the numbers it's based on.
+- [ ] Summary sent to the coach stays under a fixed size regardless of history length; no health values in logs.
+- [ ] Uses saved preferences from REP-29 (no suggestions that contradict them).
 
 ### REP-28 · Meal / calorie intake tracker
 
@@ -561,23 +620,23 @@ Privacy: eating data is sensitive — needs explicit coverage in REP-6.
 
 ## Size ranking of what's left (smallest → largest)
 
-| Size             | Ticket                                                                                                       | Notes / dependencies                                                                                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **S**            | REP-9 Commit the e2e test suite                                                                              | 9 Playwright scripts already exist; move into the repo + `npm run e2e`                                                                                            |
-| **S**            | REP-10 Lint & formatting                                                                                     |                                                                                                                                                                   |
-| **S**            | REP-7 Assets licence audit                                                                                   | Textures are generated in-repo; fonts are OFL                                                                                                                     |
-| **S**            | REP-11 Error tracking & uptime                                                                               | Needs a Sentry account                                                                                                                                            |
-| **S**            | REP-3 Lock CORS to the app's address                                                                         | Small, but needs you to test right after deploy                                                                                                                   |
-| **M**            | REP-24b Challenge tasks                                                                                      | Depends on the answer to the open question below                                                                                                                  |
-| **M**            | REP-5 Delete account + export data                                                                           | Pairs with REP-13                                                                                                                                                 |
-| **M**            | REP-8 CI + branch protection                                                                                 | After REP-9/10                                                                                                                                                    |
-| **M–L**          | REP-13 Accounts required + full sync                                                                         | Sign-up in onboarding; sync profile, settings, custom exercises, splits, goals; body stats stay private (owner-only). **Unblocks** reminders, splits sync, goals. |
-| **M–L**          | REP-4 + REP-21 Email (verification) + daily reminders — _push reminders ✅; email waits on a Resend account_ | Shared email provider (e.g. Resend) + a daily scheduler; per-user time zone; notification settings page. After REP-13.                                            |
-| ~~L~~ ✅         | REP-27 Splits/folders + AI-generated splits + "add coach plan as workouts"                                   | Shipped.                                                                                                                                                          |
-| ~~L–XL~~ ✅      | REP-16/17 Goals, targets & tracker page                                                                      | Shipped.                                                                                                                                                          |
-| **L**            | REP-12 Staging + automated migrations                                                                        |                                                                                                                                                                   |
-| **XL / blocked** | REP-26 Health imports                                                                                        | Apple Health (also carries RingConn, Oura, Garmin, Strava, Whoop data), Google Health Connect for Android. Needs the native app → Apple Developer Program.        |
-| **XL / later**   | REP-28 Meals & macros                                                                                        | Needs design: AI photo logging, barcode scan, food database search — no manual macro entry.                                                                       |
+| Size               | Ticket                                                                                                       | Notes / dependencies                                                                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **S**              | REP-9 Commit the e2e test suite                                                                              | 9 Playwright scripts already exist; move into the repo + `npm run e2e`                                                                                            |
+| **S**              | REP-10 Lint & formatting                                                                                     |                                                                                                                                                                   |
+| **S**              | REP-7 Assets licence audit                                                                                   | Textures are generated in-repo; fonts are OFL                                                                                                                     |
+| **S**              | REP-11 Error tracking & uptime                                                                               | Needs a Sentry account                                                                                                                                            |
+| **S**              | REP-3 Lock CORS to the app's address                                                                         | Small, but needs you to test right after deploy                                                                                                                   |
+| **M**              | REP-24b Challenge tasks                                                                                      | Depends on the answer to the open question below                                                                                                                  |
+| **M**              | REP-5 Delete account + export data                                                                           | Pairs with REP-13                                                                                                                                                 |
+| **M**              | REP-8 CI + branch protection                                                                                 | After REP-9/10                                                                                                                                                    |
+| **M–L**            | REP-13 Accounts required + full sync                                                                         | Sign-up in onboarding; sync profile, settings, custom exercises, splits, goals; body stats stay private (owner-only). **Unblocks** reminders, splits sync, goals. |
+| **M–L**            | REP-4 + REP-21 Email (verification) + daily reminders — _push reminders ✅; email waits on a Resend account_ | Shared email provider (e.g. Resend) + a daily scheduler; per-user time zone; notification settings page. After REP-13.                                            |
+| ~~L~~ ✅           | REP-27 Splits/folders + AI-generated splits + "add coach plan as workouts"                                   | Shipped.                                                                                                                                                          |
+| ~~L–XL~~ ✅        | REP-16/17 Goals, targets & tracker page                                                                      | Shipped.                                                                                                                                                          |
+| **L**              | REP-12 Staging + automated migrations                                                                        |                                                                                                                                                                   |
+| ~~XL~~ ✅ (iPhone) | REP-26 Health imports                                                                                        | Apple Health (incl. RingConn) live on TestFlight. Left: Oura on-device check; Android only if wanted.                                                             |
+| **XL / later**     | REP-28 Meals & macros                                                                                        | Needs design: AI photo logging, barcode scan, food database search — no manual macro entry.                                                                       |
 
 **Recommended next build order:** ~~REP-13~~ ✅ → ~~REP-27~~ ✅ → ~~REP-16/17~~ ✅ → ~~REP-21 push~~ ✅ → ~~REP-3/5/6/7/9/10/11~~ ✅ → **REP-4 + email reminders** (needs a Resend account) → REP-8 CI. Small items (REP-9/10/7/11) can be slotted in between.
 
