@@ -53,6 +53,17 @@
     "experiments": {
       "typedRoutes": true
     },
-    "backgroundColor": "#1E1714"
+    "backgroundColor": "#1E1714",
+    "owner": "ksabin999s-team",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "233922f9-da00-4cec-a5eb-e401b25a3494"
+      }
+    }
   }
 }
