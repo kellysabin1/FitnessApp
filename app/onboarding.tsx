@@ -152,7 +152,12 @@ export default function Onboarding() {
               <Text style={label}>Gender (optional — helps your coach tailor workouts)</Text>
               <Row gap={2} style={{ flexWrap: 'wrap' }}>
                 {SEX_OPTIONS.map((o) => (
-                  <Chip key={o.label} label={o.label} active={sex === o.value} onPress={() => setSex(o.value)} />
+                  <Chip
+                    key={o.value}
+                    label={o.label}
+                    active={sex === o.value}
+                    onPress={() => setSex(sex === o.value ? undefined : o.value)}
+                  />
                 ))}
               </Row>
             </View>

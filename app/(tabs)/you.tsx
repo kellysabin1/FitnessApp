@@ -223,7 +223,12 @@ export default function You() {
           <Text style={styles.label}>Gender (optional — helps your coach tailor workouts)</Text>
           <Row gap={2} style={{ flexWrap: 'wrap' }}>
             {SEX_OPTIONS.map((o) => (
-              <Chip key={o.label} label={o.label} active={p.sex === o.value} onPress={() => s.updateProfile({ sex: o.value })} />
+              <Chip
+                key={o.value}
+                label={o.label}
+                active={p.sex === o.value}
+                onPress={() => s.updateProfile({ sex: p.sex === o.value ? undefined : o.value })}
+              />
             ))}
           </Row>
         </View>

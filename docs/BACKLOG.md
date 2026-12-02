@@ -621,8 +621,8 @@ Privacy: eating data is sensitive — needs explicit coverage in REP-6.
 
 - **Priorities** (owner's list): gender in setup → tutorial → built-in challenges → drop/supersets → Progress page.
   Email (REP-4: verification, CAPTCHA, email reminders) moved to **later**.
-- **Gender** is optional (Female / Male / Non-binary-other / Prefer not to say), asked in onboarding and You → Profile;
-  the coach already uses it.
+- **Gender:** two options, **Female or Male** (owner's decision), optional — tap the selected one again to clear it.
+  Asked in onboarding and You → Profile; the coach uses it.
 - **Tutorial:** "How rep. works", 6 screens; offered on Today until seen, always in You → Help.
 - **Built-in challenges:** rep.'s own versions of popular programs — _75-day discipline_ (strict: 2 workouts, a
   gallon of water, diet, 10 pages, progress photo), _75-day balance_ (sustainable), _30-day 10K steps_. Daily goals

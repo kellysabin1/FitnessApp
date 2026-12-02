@@ -22,8 +22,10 @@ test('the walkthrough stays available from You', async ({ page, seed }) => {
 
 test('gender can be set on the profile and reaches the coach', async ({ page, seed, store }) => {
   await seed({ tutorialSeen: true }, '/you');
-  await page.getByText('Non-binary / other', { exact: true }).click();
-  await expect.poll(async () => (await store()).profile.sex).toBe('other');
-  await page.getByText('Prefer not to say', { exact: true }).click();
+  await expect(page.getByText('Female', { exact: true })).toBeVisible();
+  await page.getByText('Male', { exact: true }).click();
+  await expect.poll(async () => (await store()).profile.sex).toBe('male');
+  // only two choices, and it stays optional: tapping the selected one clears it
+  await page.getByText('Male', { exact: true }).click();
   await expect.poll(async () => (await store()).profile.sex).toBeUndefined();
 });

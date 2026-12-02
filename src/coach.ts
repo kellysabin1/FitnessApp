@@ -30,7 +30,7 @@ export function buildCoachContext(): string {
   lines.push(`Units: ${u === 'us' ? 'US (lb, ft/in)' : 'metric (kg, cm)'} — answer in these units.`);
   lines.push('## Profile');
   lines.push(`Name: ${p.name || 'unknown'}`);
-  if (p.sex) lines.push(`Sex: ${p.sex}`);
+  if (p.sex === 'female' || p.sex === 'male') lines.push(`Sex: ${p.sex}`);
   if (p.birthYear) lines.push(`Age: ~${new Date().getFullYear() - p.birthYear}`);
   if (p.heightCm) lines.push(`Height: ${displayHeight(p.heightCm, u)}`);
   const w = latestBody(s.body, 'weightKg');

@@ -27,13 +27,11 @@ export const GOAL_LABEL: Record<Goal, string> = {
 
 export type Experience = 'beginner' | 'intermediate' | 'advanced';
 
-export type Sex = 'female' | 'male' | 'other';
-/** Asked as "gender" (optional) so the coach can tailor workouts; unset = prefer not to say. */
-export const SEX_OPTIONS: { value: Sex | undefined; label: string }[] = [
+export type Sex = 'female' | 'male';
+/** Asked as "gender" (optional — tap the selected one again to clear it) so the coach can tailor workouts. */
+export const SEX_OPTIONS: { value: Sex; label: string }[] = [
   { value: 'female', label: 'Female' },
   { value: 'male', label: 'Male' },
-  { value: 'other', label: 'Non-binary / other' },
-  { value: undefined, label: 'Prefer not to say' },
 ];
 
 export interface Profile {
