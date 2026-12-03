@@ -1,6 +1,7 @@
 // Test stand-in for everything rep. talks to over the network: Supabase (auth + REST + RPCs) and the
 // rep-coach server. Deterministic, in-memory, and reset between tests via GET /__reset.
 // Never used in production. Usage: node e2e/support/mock-server.mjs [port]
+import { Buffer } from 'node:buffer';
 import http from 'node:http';
 
 const PORT = Number(process.argv[2] ?? 5998);
