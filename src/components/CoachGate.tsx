@@ -146,31 +146,4 @@ export function CoachGate({ children, alternatives }: { children: ReactNode; alt
       {alternatives}
     </Card>
   );
-
-  const copy = {
-    no_access: {
-      title: 'The AI coach isn’t on for your account yet',
-      body: `It’s invite-only for now — ask the person who shared rep. with you to switch it on${username ? ` for @${username}` : ''}.`,
-    },
-    signed_out: { title: 'Sign in again to use the coach', body: 'Your sign-in expired on this device.' },
-    not_set_up: { title: 'Sign in to use the coach', body: 'The AI coach works with a rep. account (You → Account).' },
-  }[state];
-  return (
-    <Card tone="satin" style={{ gap: space(3) }}>
-      <Row gap={2}>
-        <Icon name="lock-closed-outline" size={15} color={colors.latte} />
-        <Eyebrow color={colors.latte}>Your coach</Eyebrow>
-      </Row>
-      <H2>{copy.title}</H2>
-      <Body muted>{copy.body}</Body>
-      {state !== 'no_access' ? (
-        <Button
-          small
-          title={state === 'not_set_up' ? 'Create an account or sign in' : 'Go to my account'}
-          onPress={() => router.push('/account')}
-        />
-      ) : null}
-      {alternatives}
-    </Card>
-  );
 }
