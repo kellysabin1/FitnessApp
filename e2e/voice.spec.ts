@@ -29,8 +29,6 @@ test.describe('voice to text', () => {
 
   test('word fields get a mic that types what you say; passwords, emails and numbers don’t', async ({ page, seed }) => {
     await page.goto('/welcome');
-    await page.getByRole('button', { name: 'I have an account — sign in' }).click();
-    await expect(page.getByPlaceholder('you@example.com')).toBeVisible();
     await expect(page.getByLabel('Dictate Email')).toHaveCount(0);
     await expect(page.getByLabel('Dictate Password')).toHaveCount(0);
 

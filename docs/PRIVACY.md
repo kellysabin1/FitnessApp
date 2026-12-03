@@ -11,11 +11,6 @@ and bump the matching version in `src/consent.ts` when the change is material (p
 
 ## Data inventory
 
-**No account:** everything below marked "on the phone" stays only on the phone; nothing goes to Supabase. An account is
-needed for backup, the AI coach, Oura (its sign-in goes through rep-coach), reminders and friends & challenges. Consents
-given without an account are queued on the phone and saved to the `consents` log when an account is created. "Download my
-data" exports the phone's copy, and "Delete my data" erases it. Scrubbed error reports (no health values) are still sent.
-
 | Data                                                                                                                                                                                                  | Where it lives                                                                                                                                         | Who can see it                                                      | Sent elsewhere                                                                                                                                                            | Kept                                           |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | Email, password hash                                                                                                                                                                                  | Supabase Auth                                                                                                                                          | Only you (and the owner via the Supabase dashboard)                 | Email provider, only once email features are on                                                                                                                           | Until account deletion                         |
@@ -56,12 +51,12 @@ or used for ads.
 
 Recorded in `consents` (append-only; latest row per kind wins; `granted=false` = withdrawn):
 
-| Kind                | Asked                                                                                                                                                       | Blocks until given                                                |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `terms_privacy`     | Before first use (`/consent`, with or without an account; checkbox, links to both documents, 16+), at sign-up if not yet given, and once for older accounts | The whole app                                                     |
-| `health_data`       | Separate checkbox, same places                                                                                                                              | The whole app                                                     |
-| `ai_coach`          | First visit to the Coach tab: lists exactly what is sent to Anthropic                                                                                       | Every `/coach/*` request — app **and** server (`needs_consent`)   |
-| `challenge_sharing` | Notice on create / join screens and invite cards; nobody is added without their own Join tap                                                                | Recorded with the challenge code or id on each create/join/accept |
+| Kind                | Asked                                                                                        | Blocks until given                                                |
+| ------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `terms_privacy`     | Sign-up (checkbox, links to both documents, 16+) and once for existing accounts (`/consent`) | The whole app                                                     |
+| `health_data`       | Separate checkbox at sign-up / `/consent`                                                    | The whole app                                                     |
+| `ai_coach`          | First visit to the Coach tab: lists exactly what is sent to Anthropic                        | Every `/coach/*` request — app **and** server (`needs_consent`)   |
+| `challenge_sharing` | Notice on create / join screens and invite cards; nobody is added without their own Join tap | Recorded with the challenge code or id on each create/join/accept |
 
 Withdraw: AI coach → You → Privacy & your data → Turn off. Challenge sharing → leave the challenge.
 Everything → delete the account.
@@ -86,10 +81,6 @@ You → Privacy & your data → **Download my data** saves `rep-data-YYYY-MM-DD.
   "thisPhone": { "health" /* wearable data */, "coachChat", "coachPlan" }
 }
 ```
-
-Without an account, `account` and `cloud` are `null` and `thisPhone` holds the phone's whole copy: `profile`,
-`displayUnits`, `workouts`, `bodyEntries`, `splits`, `targets`, `customExercises`, `consents`, `health`, `coachChat`,
-`coachPlan`.
 
 ## Account deletion (REP-5)
 

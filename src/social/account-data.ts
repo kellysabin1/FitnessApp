@@ -13,7 +13,7 @@ const serverUrl = () => (PUSH_SERVER_URL || useStore.getState().server.url).trim
 /** Everything rep. holds about you: what's in your account, plus what's only on this phone. */
 export async function buildExport() {
   const acct = useStore.getState().account;
-  if (!acct) return buildPhoneOnlyExport();
+  if (!acct) throw new Error('Sign in first.');
   const c = requireSb();
   const me = acct.userId;
   const q = async (table: string, column = 'user_id', select = '*') => {
@@ -82,38 +82,6 @@ export async function buildExport() {
       coachPlan: s.plan ?? null,
     },
   };
-}
-
-/** No account: nothing is held anywhere but this phone, so the export is the phone's copy. */
-function buildPhoneOnlyExport() {
-  const s = useStore.getState();
-  return {
-    format: EXPORT_FORMAT,
-    version: EXPORT_VERSION,
-    exportedAt: new Date().toISOString(),
-    units: 'Weights in kg, lengths in cm, durations in minutes; times are ISO 8601 (UTC).',
-    account: null,
-    cloud: null,
-    thisPhone: {
-      note: 'No account: everything below is stored only on this device.',
-      profile: s.profile,
-      displayUnits: s.units,
-      workouts: s.workouts,
-      bodyEntries: s.body,
-      splits: s.splits,
-      targets: s.targets,
-      customExercises: s.customExercises,
-      consents: s.consents,
-      health: s.health,
-      coachChat: s.coach,
-      coachPlan: s.plan ?? null,
-    },
-  };
-}
-
-/** No account: wipe this phone's copy (there's nothing anywhere else to delete). */
-export function deletePhoneData() {
-  useStore.getState().resetAll();
 }
 
 /** Save the export as a JSON file (web) or open the share sheet (iPhone app). */

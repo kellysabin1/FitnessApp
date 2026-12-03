@@ -1,52 +1,38 @@
-import { expect, MOCK, mockState, PROFILE, test } from './support/fixtures';
+import { expect, MOCK, mockState, test } from './support/fixtures';
 
 test.describe('accounts', () => {
-  test('a new person can use rep. without an account, and nothing leaves the phone', async ({ page, store }) => {
+  test('a new person signs up, picks a username, onboards, and their profile is backed up', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveURL(/\/welcome$/);
-    await expect(page.getByText(/No account needed to start/)).toBeVisible();
-    await page.getByRole('button', { name: 'Get started' }).click();
-    await expect(page).toHaveURL(/\/consent$/);
+    await expect(page.getByText('Create an account to get started')).toBeVisible();
+    await page.getByPlaceholder('you@example.com').fill('new@example.com');
+    await page.getByPlaceholder('At least 8 characters').fill('secret123');
     await page.getByRole('checkbox', { name: /Terms of Use/ }).click();
     await page.getByRole('checkbox', { name: /health and fitness data/ }).click();
-    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByText('Create account').last().click();
+    await expect(page.getByText('Pick your @username')).toBeVisible();
+    await page.getByPlaceholder('kelly', { exact: true }).fill('newbie');
+    await page.getByPlaceholder('Kelly', { exact: true }).fill('Newbie');
+    await page.getByText('Save').last().click();
     await expect(page).toHaveURL(/\/onboarding/);
-    await page.getByPlaceholder('Your name').fill('Guest');
     await page.getByText('Continue').click();
     await page.getByText('Get stronger').click();
     for (let i = 0; i < 3; i++) await page.getByText('Continue').click();
     await page.getByText('Enter rep.').click();
     await expect(page).toHaveURL(/\/$/);
-    const s = await store();
-    expect(s.account).toBeFalsy();
-    expect(s.profile.name).toBe('Guest');
-    expect(Object.keys(s.consents).sort()).toEqual(['health_data', 'terms_privacy']);
-    // no account was made and nothing was backed up
-    const st = await mockState();
-    expect(st.log.filter((l: any) => l.op === 'signup')).toEqual([]);
-    expect(Object.keys(st.userData)).toEqual(['uA']);
+    await expect
+      .poll(async () => Object.values((await mockState()).userData).some((u: any) => u.profile?.name === 'Newbie'), { timeout: 15_000 })
+      .toBe(true);
   });
 
-  test('making an account later confirms the email first, then backs up what is on the phone', async ({ page, seed, store }) => {
-    // someone who has been using rep. without an account
-    const agreed = { version: 1, granted: true, at: '2026-12-01T00:00:00.000Z' };
-    await seed(
-      {
-        profile: { ...PROFILE, name: 'Phone Only' },
-        // agreed on this phone before there was an account: queued until the account exists
-        pendingConsents: [
-          { ...agreed, kind: 'terms_privacy' },
-          { ...agreed, kind: 'health_data' },
-        ],
-      },
-      '/account',
-      { signedIn: false },
-    );
+  test('a new account confirms its email before it can sign in', async ({ page, store }) => {
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/welcome$/);
     await page.getByPlaceholder('you@example.com').fill('confirm-me@example.com');
     await page.getByPlaceholder('At least 8 characters').fill('secret123');
-    // already agreed before starting, so no boxes to tick again
-    await expect(page.getByRole('checkbox', { name: /Terms of Use/ })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('checkbox', { name: /Terms of Use/ }).click();
+    await page.getByRole('checkbox', { name: /health and fitness data/ }).click();
+    await page.getByText('Create account').last().click();
     await expect(page.getByText('Check your email')).toBeVisible();
     await expect(page.getByText(/confirm-me@example.com/)).toBeVisible();
     const signup = (await mockState()).log.find((l: any) => l.op === 'signup');
@@ -64,13 +50,11 @@ test.describe('accounts', () => {
     await page.goto(link);
     await expect(page.getByText('Pick your @username')).toBeVisible();
     expect(page.url()).not.toContain('access_token');
-    await page.getByPlaceholder('kelly', { exact: true }).fill('phoneonly');
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page).toHaveURL(/\/$/);
-    await expect
-      .poll(async () => Object.values((await mockState()).userData).some((u: any) => u.profile?.name === 'Phone Only'), { timeout: 15_000 })
-      .toBe(true);
-    // what they agreed to before the account existed is now in the account's consent log
+    await page.getByPlaceholder('kelly', { exact: true }).fill('confirmed');
+    await page.getByPlaceholder('Kelly', { exact: true }).fill('Confirmed');
+    await page.getByText('Save').last().click();
+    await expect(page).toHaveURL(/\/onboarding/);
+    // what they agreed to at sign-up is in the account's consent log
     await expect
       .poll(async () =>
         (await mockState()).consents
@@ -89,7 +73,6 @@ test.describe('accounts', () => {
 
   test('signing in on a new phone restores profile, body log and custom exercises', async ({ page, store }) => {
     await page.goto('/welcome');
-    await page.getByRole('button', { name: 'I have an account — sign in' }).click();
     await page.getByText('Sign in', { exact: true }).first().click();
     await page.getByPlaceholder('you@example.com').fill('kelly@example.com');
     await page.getByPlaceholder('Your password').fill('secret123');
@@ -132,7 +115,6 @@ test.describe('accounts', () => {
       ),
     );
     await page.goto('/welcome');
-    await page.getByRole('button', { name: 'I have an account — sign in' }).click();
     await page.getByText('Sign in', { exact: true }).first().click();
     await page.getByPlaceholder('you@example.com').fill('kelly@example.com');
     await page.getByPlaceholder('Your password').fill('secret123');

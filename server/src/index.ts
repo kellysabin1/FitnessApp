@@ -2,8 +2,7 @@
 // Holds the secrets the phone app must never contain: your Anthropic API key, the Supabase
 // service key and your Oura client secret.
 // Coach access: a signed-in rep. user whose profile has coach_enabled = true (per-person, revocable).
-// Legacy: the shared APP_TOKEN works only if ALLOW_APP_TOKEN=true (retired — the coach needs a rep. account now;
-// the rest of the app works without one).
+// Legacy: the shared APP_TOKEN works only if ALLOW_APP_TOKEN=true (retired — accounts are required now).
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import express, { type NextFunction, type Request, type Response } from 'express';

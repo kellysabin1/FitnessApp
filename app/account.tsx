@@ -4,7 +4,7 @@ import { Alert, KeyboardAvoidingView, Platform, Text, View } from 'react-native'
 import { Body, Button, Card, Chip, Divider, Eyebrow, Field, H2, Heart, Row, Screen } from '@/src/components/ui';
 import { resendConfirmation, saveProfile, sendPasswordReset, signIn, signOut, signUp, USERNAME_RE } from '@/src/social/api';
 import { Checkbox, TextLink } from '@/src/components/Checkbox';
-import { hasCoreConsent, recordConsent } from '@/src/consent';
+import { recordConsent } from '@/src/consent';
 import { useStore } from '@/src/store';
 import { colors, fonts, space } from '@/src/theme';
 
@@ -19,24 +19,14 @@ export default function AccountScreen() {
 }
 
 /** Email + password sign up / sign in. `intro` replaces the default explanation (used on the welcome screen). */
-export function SignIn({
-  intro,
-  padTop = false,
-  initialMode = 'up',
-}: {
-  intro?: React.ReactNode;
-  padTop?: boolean;
-  initialMode?: 'up' | 'in';
-}) {
-  const [mode, setMode] = useState<'up' | 'in'>(initialMode);
+export function SignIn({ intro, padTop = false }: { intro?: React.ReactNode; padTop?: boolean }) {
+  const [mode, setMode] = useState<'up' | 'in'>('up');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [agreeHealth, setAgreeHealth] = useState(false);
-  // agreed already (people who started without an account): no need to tick the boxes twice
-  const needsConsent = useStore((s) => !hasCoreConsent(s.consents));
   // signed up, waiting for them to tap the link in the confirmation email
   const [checkEmail, setCheckEmail] = useState(false);
   // tried to sign in before confirming
@@ -49,10 +39,8 @@ export function SignIn({
     try {
       if (mode === 'up') {
         // explicit, separate consents — saved to the account log once the profile exists
-        if (needsConsent) {
-          await recordConsent('terms_privacy');
-          await recordConsent('health_data');
-        }
+        await recordConsent('terms_privacy');
+        await recordConsent('health_data');
         if ((await signUp(email, password)) === 'check_email') setCheckEmail(true);
       } else await signIn(email, password);
     } catch (e) {
@@ -86,7 +74,7 @@ export function SignIn({
           We sent a link to {email.trim()}. Open it on this phone to confirm it’s you, and you’ll come straight back to rep., signed in.
         </Body>
         <Body muted style={{ fontSize: 13 }}>
-          This stops anyone from making an account with your email address. Your data on this phone is safe in the meantime.
+          This stops anyone from making an account with your email address.
         </Body>
         <Button
           title="I’ve confirmed — sign me in"
@@ -145,10 +133,7 @@ export function SignIn({
               <Heart size={16} />
               <Eyebrow>Your account</Eyebrow>
             </Row>
-            <Body muted>
-              An account backs up your workouts, goals and progress, and you need one for the AI coach, Oura, reminders, and friends &
-              challenges. Everything already on this phone comes with you.
-            </Body>
+            <Body muted>Your account keeps your workouts, goals and progress safe and lets you train with friends.</Body>
           </>
         )}
         <Row gap={2}>
@@ -174,7 +159,7 @@ export function SignIn({
           autoCapitalize="none"
           autoComplete={mode === 'up' ? 'new-password' : 'current-password'}
         />
-        {mode === 'up' && needsConsent ? (
+        {mode === 'up' ? (
           <View style={{ gap: space(3) }}>
             <Checkbox
               checked={agreeTerms}
@@ -194,32 +179,21 @@ export function SignIn({
         <Button
           title={mode === 'up' ? 'Create account' : 'Sign in'}
           loading={busy}
-          disabled={
-            !email.includes('@') ||
-            password.length < (mode === 'up' ? 8 : 1) ||
-            (mode === 'up' && needsConsent && !(agreeTerms && agreeHealth))
-          }
+          disabled={!email.includes('@') || password.length < (mode === 'up' ? 8 : 1) || (mode === 'up' && !(agreeTerms && agreeHealth))}
           onPress={submit}
         />
         {mode === 'in' ? <Button title="Forgot password?" variant="ghost" small onPress={reset} /> : null}
         {unconfirmed ? <Button title="Resend confirmation email" variant="secondary" small onPress={resend} /> : null}
         {msg ? <Body style={{ fontSize: 14, color: msg.ok ? colors.latte : colors.sand }}>{msg.text}</Body> : null}
-        <LegalLinks />
+        <Text style={{ fontFamily: fonts.body, fontSize: 12, lineHeight: 20, color: colors.textMuted, marginTop: space(4) }}>
+          <TextLink title="Privacy Policy" onPress={() => router.push('/privacy')} />
+          {'  ·  '}
+          <TextLink title="Consumer Health Data Privacy Policy" onPress={() => router.push('/health-privacy')} />
+          {'  ·  '}
+          <TextLink title="Terms of Use" onPress={() => router.push('/terms')} />
+        </Text>
       </Screen>
     </KeyboardAvoidingView>
-  );
-}
-
-/** Privacy Policy · Consumer Health Data Privacy Policy · Terms — linked from every start screen (WA MHMDA). */
-export function LegalLinks() {
-  return (
-    <Text style={{ fontFamily: fonts.body, fontSize: 12, lineHeight: 20, color: colors.textMuted, marginTop: space(4) }}>
-      <TextLink title="Privacy Policy" onPress={() => router.push('/privacy')} />
-      {'  ·  '}
-      <TextLink title="Consumer Health Data Privacy Policy" onPress={() => router.push('/health-privacy')} />
-      {'  ·  '}
-      <TextLink title="Terms of Use" onPress={() => router.push('/terms')} />
-    </Text>
   );
 }
 

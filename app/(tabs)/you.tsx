@@ -77,9 +77,7 @@ export default function You() {
                 {s.account?.username ? `@${s.account.username}` : s.account ? 'Finish your profile' : 'Create an account'}
               </Text>
               <Text style={styles.connSub}>
-                {s.account
-                  ? 'Friends, challenges and cloud backup'
-                  : 'Optional. Back up your workouts, and use the AI coach, Oura, reminders and challenges'}
+                {s.account ? 'Friends, challenges and cloud backup' : 'Add friends, join challenges and back up your workouts'}
               </Text>
             </View>
             <Icon name="chevron-forward" color={colors.textMuted} />
@@ -202,10 +200,6 @@ export default function You() {
                 disabled={!OURA_CLIENT_ID}
                 onPress={() =>
                   run('oura', async () => {
-                    // Oura's sign-in goes through rep.'s server (it holds the Oura secret), which needs an account
-                    if (socialEnabled() && !signedIn && !s.server.url.trim()) {
-                      return 'Connecting Oura goes through rep.’s server, so it needs a free rep. account. Make one in You → Account, then connect.';
-                    }
                     s.set({ oura: await connectOura() });
                     await syncHealth(30);
                     return 'Oura connected ✨';
@@ -397,22 +391,10 @@ const styles = {
   connSub: { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.textMuted, marginTop: 2 },
 };
 
-/** Signed in: the coach uses your account. No account: explain it needs one (legacy coach link + password still possible). */
+/** Signed in: the coach uses your account. Signed out: legacy coach link + password. */
 function CoachSettings() {
   const signedIn = useStore((st) => !!st.account?.username) && socialEnabled();
-  const hasLegacy = useStore((st) => !!st.server.url.trim());
-  const [legacy, setLegacy] = useState(false);
-  if (signedIn) return <AccountCoachStatus />;
-  if (!socialEnabled() || hasLegacy || legacy) return <LegacyCoachSettings />;
-  return (
-    <Card style={{ gap: space(3) }}>
-      <Body muted style={{ fontSize: 13 }}>
-        The AI coach runs through rep.’s server, so it needs a free rep. account. Everything already on this phone comes with you.
-      </Body>
-      <Button small title="Create an account or sign in" onPress={() => router.push('/account')} />
-      <Button small variant="ghost" title="I have a coach password instead" onPress={() => setLegacy(true)} />
-    </Card>
-  );
+  return signedIn ? <AccountCoachStatus /> : <LegacyCoachSettings />;
 }
 
 function AccountCoachStatus() {

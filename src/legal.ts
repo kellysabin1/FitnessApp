@@ -18,7 +18,7 @@ const contact = PRIVACY_CONTACT
 const RIGHTS = [
   'Access and copy: You → Privacy & your data → Download my data gives you everything we hold about you as a file. You can also ask us for a list of every third party and service provider your data has been shared with, and how to contact them.',
   'Correct: edit or delete any entry in the app.',
-  'Delete: without an account, You → Privacy & your data → Delete my data erases everything from your phone (we hold nothing else). With an account, Delete my account permanently deletes your account and data from our database straight away. We don’t make or keep separate backups, and our service providers delete any copies they hold under their own terms (for example, Anthropic doesn’t keep AI coach requests by default).',
+  'Delete: You → Privacy & your data → Delete my account permanently deletes your account and data from our database straight away. We don’t make or keep separate backups, and our service providers delete any copies they hold under their own terms (for example, Anthropic doesn’t keep AI coach requests by default).',
   'Withdraw consent: turn off the AI coach in You → Privacy & your data; leave a challenge to stop sharing with its members; or delete your account. Withdrawing doesn’t undo what was already processed lawfully before.',
   `Other requests, or if you can’t use the in-app tools: ${contact}. We answer within 45 days (we may extend once by 45 days if needed, and will tell you why). We may need to confirm it’s really you.`,
   `Appeal: if we turn down a request, you can appeal by replying to our answer with “Appeal” — we’ll respond within 45 days and explain the outcome. If you’re still unhappy you can contact your state attorney general (in Washington: atg.wa.gov).`,
@@ -55,7 +55,7 @@ export const HEALTH_PRIVACY: LegalSection[] = [
     title: 'Why we collect and use it',
     body: [
       'Only to provide the features you ask for: logging and history, progress and targets, reminders, challenges you join, and — if you allow it — the AI coach. We don’t use it for advertising, we don’t build profiles to sell, and we don’t sell it. We don’t use geofencing.',
-      'We collect it only with your consent, which you give separately before you start using rep. Without an account it stays on your phone; if you create one, it’s backed up to your account. We ask again, separately, before your data is used by the AI coach, and before it’s shared with members of a challenge.',
+      'We collect it only with your consent, which you give separately when you create your account. We ask again, separately, before your data is used by the AI coach, and before it’s shared with members of a challenge.',
     ],
   },
   {
@@ -80,7 +80,7 @@ export const PRIVACY: LegalSection[] = [
     title: 'The short version',
     body: [
       `${who} We store your workouts and health data so the app works for you, and for nothing else. We don’t sell it, we don’t show ads, and we don’t use trackers or analytics.`,
-      'You don’t need an account to use rep. Without one, everything you log stays on your phone. If you create an account (needed for backup, the AI coach, Oura, reminders and challenges), your profile, workouts, body log and daily steps are backed up to our database so you can get them back on a new phone.',
+      'Your profile, workouts, body log and daily steps are saved to your account in our database, so you can get them back on a new phone. Sleep, heart rate, HRV and readiness from a wearable stay on your phone.',
       'Your body measurements are private to you. Friends in a challenge can see only the workouts and steps from that challenge’s dates. The AI coach sends your data to Anthropic only after you allow it.',
       'You can download everything or delete your account at any time in You → Privacy & your data. Our Consumer Health Data Privacy Policy has more detail on health data specifically.',
     ],
@@ -88,12 +88,12 @@ export const PRIVACY: LegalSection[] = [
   {
     title: 'What we collect',
     body: [
-      'Account (only if you create one): your email, a password (stored only as a secure hash by our database provider), your @username and display name. Without an account, everything below stays on your phone and we receive none of it.',
+      'Account: your email, a password (stored only as a secure hash by our database provider), your @username and display name.',
       'Profile: name, sex, birth year, height, goals, experience, training days, equipment, injuries or preferences you type in, step goal, goal weight and units.',
       'Training: workouts (exercises, sets, weights, reps, times), splits, targets and check-ins, custom exercises.',
       'Body: weight, body fat, waist and hip measurements you log.',
       'Activity: daily step counts you log or import.',
-      'Wearables (only if you connect them): sleep, heart rate, HRV, readiness and steps from Apple Health or Oura, plus weight, body fat and height from Apple Health. Sleep, heart rate, HRV and readiness stay on your phone, apart from a 7-day summary sent with AI coach requests you make. With an account, daily steps, and the weight, body fat and height that come in from Apple Health, are backed up like the ones you type in.',
+      'Wearables (only if you connect them): sleep, heart rate, HRV, readiness and steps from Apple Health or Oura, plus weight, body fat and height from Apple Health. Sleep, heart rate, HRV and readiness stay on your phone, apart from a 7-day summary sent with AI coach requests you make. Daily steps, and the weight, body fat and height that come in from Apple Health, are backed up like the ones you type in.',
       'Settings: reminder time and time zone (also used so challenge streaks follow your own day), notification preferences, and a record of what you agreed to and when.',
       'Voice input: if you tap a mic to dictate, your phone or browser’s own speech service (Apple’s, on iPhone) turns your voice into text. rep. never receives or stores audio — only the text. When you log a set by voice, rep. reads the sentence on your phone; only if it can’t, and you’ve allowed the AI coach, that one sentence (with the list of exercise names, nothing else) is sent to Anthropic to interpret.',
       'Devices: if you turn on notifications, a notification address for your phone (no contacts, location or advertising IDs).',
@@ -121,7 +121,7 @@ export const PRIVACY: LegalSection[] = [
   {
     title: 'How long we keep it',
     body: [
-      'Without an account, your data is only on your phone until you delete it in the app or remove rep. With an account, it stays in your account until you delete it or delete your account. Deleting your account removes it from our database right away, including your challenge workouts and steps. We don’t make or keep separate backups.',
+      'Your data stays in your account until you delete it or delete your account. Deleting your account removes it from our database right away, including your challenge workouts and steps. We don’t make or keep separate backups.',
       'Error reports are kept 30 days. Daily coach-usage counters are kept 60 days. Wrong challenge-code attempts are kept 1 day. Provider service logs are kept for the providers’ standard short periods.',
       'Data that stays only on your phone (sleep, heart rate, HRV and readiness, and your coach chat) is removed when you sign out or delete the app.',
     ],
