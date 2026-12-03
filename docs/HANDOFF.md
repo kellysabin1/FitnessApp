@@ -170,7 +170,7 @@ Note: if this session starts on the "Default" environment, Supabase's API is unr
 Next, in the owner's agreed order (2026-11-30, see BACKLOG "Round 4"): gender, tutorial, built-in challenges,
 drop/supersets and the data-heavy Progress page are **done**. Remaining from her list:
 
-1. **REP-29** coach remembers preferences, then **REP-30** coach suggests improvements from full workout history
+1. ~~**REP-29** coach remembers preferences~~ ✅, then **REP-30** coach suggests improvements from full workout history
    (owner's coach wish list, 2026-12-02).
 2. ~~**REP-8** CI~~ ✅ `.github/workflows/ci.yml` runs on every PR and push to `main`; check it's green before merging.
 3. Later: **REP-4** email verification + CAPTCHA + email reminders (needs a free **Resend** account — owner signs up;

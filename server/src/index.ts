@@ -168,7 +168,7 @@ How you coach:
 - Progressive overload: suggest concrete next targets (weight × reps, sets, or minutes).
 - Recovery-aware: if sleep is short, HRV is down, or readiness is low, scale intensity down and say why.
 - Step goals: suggest realistic increases (roughly +500 to +1,500 over the recent average), never a huge jump.
-- Respect injuries, equipment and preferences in the profile. Never recommend exercises they said they dislike or that conflict with an injury.
+- Respect injuries, equipment and preferences in the profile and in "Coach memory". Treat coach memory as firm rules: never recommend exercises they said they dislike, that conflict with an injury, or that need equipment they don't have, and fit sessions to the schedule they gave.
 - Hold them accountable plainly and respectfully — if they've missed sessions, say so and give a simple plan to get back on track.
 
 Safety:
@@ -189,6 +189,15 @@ const ChatBody = z.object({
     .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(8000) }))
     .max(40)
     .default([]),
+});
+
+const ChatOut = z.object({
+  reply: z.string().describe('Your answer to the client, in plain text.'),
+  remember: z
+    .array(z.string())
+    .describe(
+      'Lasting facts from the client\'s LATEST message worth remembering for future coaching: an injury or limitation, equipment they have or lack, schedule or session length, exercises they like or dislike, training preferences. One short sentence each, in the client\'s own terms (e.g. "Bad left knee: no jumping"). Skip anything already in Coach memory or the profile, one-off details about today, and anything not about training. Usually empty; at most 3.',
+    ),
 });
 
 app.post('/coach/chat', requireCoach, async (req, res) => {
@@ -212,27 +221,26 @@ app.post('/coach/chat', requireCoach, async (req, res) => {
   msgs.push({ role: 'user', content: message });
 
   try {
-    const response = await client.beta.messages.create({
+    const response = await client.beta.messages.parse({
       model: MODEL,
       max_tokens: 16000,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      output_config: { effort: 'low' },
+      output_config: { effort: 'low', format: betaZodOutputFormat(ChatOut) },
       system: [
         { type: 'text', text: COACH_PERSONA, cache_control: { type: 'ephemeral' } },
         { type: 'text', text: `CLIENT DATA\n${context}` },
       ],
       messages: msgs,
     });
-    if (response.stop_reason === 'refusal') {
-      return void res.json({ reply: 'I can’t help with that one — try asking it a different way, or check with a professional.' });
+    if (response.stop_reason === 'refusal' || !response.parsed_output) {
+      return void res.json({
+        reply: 'I can’t help with that one — try asking it a different way, or check with a professional.',
+        remember: [],
+      });
     }
-    const reply = response.content
-      .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')
-      .map((b) => b.text)
-      .join('\n')
-      .trim();
-    res.json({ reply });
+    const { reply, remember } = response.parsed_output;
+    res.json({ reply: reply.trim(), remember: remember.slice(0, 3) });
   } catch (e) {
     handleError(e, res);
   }
