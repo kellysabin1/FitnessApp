@@ -3,7 +3,7 @@
 // keep all three in step. Operator name, contact and governing law come from src/config.ts.
 import { GOVERNING_LAW, OPERATOR_NAME, PRIVACY_CONTACT } from './config';
 
-export const LEGAL_UPDATED = 'November 24, 2026';
+export const LEGAL_UPDATED = 'December 3, 2026';
 
 export interface LegalSection {
   title: string;
@@ -80,6 +80,7 @@ export const PRIVACY: LegalSection[] = [
     title: 'The short version',
     body: [
       `${who} We store your workouts and health data so the app works for you, and for nothing else. We don’t sell it, we don’t show ads, and we don’t use trackers or analytics.`,
+      'Your profile, workouts, body log and daily steps are saved to your account in our database, so you can get them back on a new phone. Sleep, heart rate, HRV and readiness from a wearable stay on your phone.',
       'Your body measurements are private to you. Friends in a challenge can see only the workouts and steps from that challenge’s dates. The AI coach sends your data to Anthropic only after you allow it.',
       'You can download everything or delete your account at any time in You → Privacy & your data. Our Consumer Health Data Privacy Policy has more detail on health data specifically.',
     ],
@@ -92,7 +93,7 @@ export const PRIVACY: LegalSection[] = [
       'Training: workouts (exercises, sets, weights, reps, times), splits, targets and check-ins, custom exercises.',
       'Body: weight, body fat, waist and hip measurements you log.',
       'Activity: daily step counts you log or import.',
-      'Wearables (only if you connect them): sleep, heart rate, HRV, readiness and steps from Apple Health or Oura. These stay on your phone except the daily steps, and a 7-day summary sent with AI coach requests you make.',
+      'Wearables (only if you connect them): sleep, heart rate, HRV, readiness and steps from Apple Health or Oura, plus weight, body fat and height from Apple Health. Sleep, heart rate, HRV and readiness stay on your phone, apart from a 7-day summary sent with AI coach requests you make. Daily steps, and the weight, body fat and height that come in from Apple Health, are backed up like the ones you type in.',
       'Settings: reminder time and time zone (also used so challenge streaks follow your own day), notification preferences, and a record of what you agreed to and when.',
       'Voice input: if you tap a mic to dictate, your phone or browser’s own speech service (Apple’s, on iPhone) turns your voice into text. rep. never receives or stores audio — only the text. When you log a set by voice, rep. reads the sentence on your phone; only if it can’t, and you’ve allowed the AI coach, that one sentence (with the list of exercise names, nothing else) is sent to Anthropic to interpret.',
       'Devices: if you turn on notifications, a notification address for your phone (no contacts, location or advertising IDs).',
@@ -122,7 +123,7 @@ export const PRIVACY: LegalSection[] = [
     body: [
       'Your data stays in your account until you delete it or delete your account. Deleting your account removes it from our database right away, including your challenge workouts and steps. We don’t make or keep separate backups.',
       'Error reports are kept 30 days. Daily coach-usage counters are kept 60 days. Wrong challenge-code attempts are kept 1 day. Provider service logs are kept for the providers’ standard short periods.',
-      'Data that stays only on your phone (wearable data, coach chat) is removed when you sign out or delete the app.',
+      'Data that stays only on your phone (sleep, heart rate, HRV and readiness, and your coach chat) is removed when you sign out or delete the app.',
     ],
   },
   { title: 'Your choices and rights', body: RIGHTS },

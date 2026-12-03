@@ -1,4 +1,5 @@
 // Everything that talks to the friends & challenges backend.
+import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
 import { setsDone, workoutDurationMin, workoutVolumeKg } from '../stats';
@@ -15,13 +16,68 @@ export interface Profile {
 
 // ─────────────── Account ───────────────
 
-export async function signUp(email: string, password: string) {
-  const { data, error } = await requireSb().auth.signUp({ email: email.trim(), password });
+/** Where the "confirm your email" link brings people back: the iPhone app (rep://auth-callback) or this website. */
+export function authRedirectUrl() {
+  if (Platform.OS === 'web') return typeof window !== 'undefined' ? `${window.location.origin}/auth-callback` : undefined;
+  return Linking.createURL('auth-callback');
+}
+
+/**
+ * Create an account. With email confirmation on (Supabase → Confirm email), there's no session until the
+ * person taps the link we email them: returns 'check_email' and the app shows "check your inbox".
+ */
+export async function signUp(email: string, password: string): Promise<'signed_in' | 'check_email'> {
+  const { data, error } = await requireSb().auth.signUp({
+    email: email.trim(),
+    password,
+    options: { emailRedirectTo: authRedirectUrl() },
+  });
   if (error) throw new Error(friendly(error));
-  if (!data.session) {
-    throw new Error('Check your email for a link to confirm your account, then come back and sign in.');
-  }
+  if (!data.session) return 'check_email';
   await onSignedIn(data.session);
+  return 'signed_in';
+}
+
+/** Send the confirmation email again. */
+export async function resendConfirmation(email: string) {
+  const { error } = await requireSb().auth.resend({
+    type: 'signup',
+    email: email.trim(),
+    options: { emailRedirectTo: authRedirectUrl() },
+  });
+  if (error) throw new Error(friendly(error));
+}
+
+export type EmailLinkResult = 'ok' | 'expired' | 'bad';
+
+/**
+ * The confirmation link landed (rep://auth-callback#access_token=…, or …/auth-callback on the web):
+ * sign in with it. Handles the token-in-the-link form Supabase sends by default, and the ?code= and
+ * ?token_hash= forms in case the project or its email template is switched to them later.
+ */
+export async function finishEmailLink(url: string): Promise<EmailLinkResult> {
+  const params = new Map<string, string>();
+  const hashAt = url.indexOf('#');
+  const queryAt = url.indexOf('?');
+  const query = queryAt >= 0 ? url.slice(queryAt + 1, hashAt > queryAt ? hashAt : undefined) : '';
+  const hash = hashAt >= 0 ? url.slice(hashAt + 1) : '';
+  for (const part of [query, hash]) new URLSearchParams(part).forEach((v, k) => params.set(k, v));
+
+  if (params.get('error_code') === 'otp_expired') return 'expired';
+  if (params.get('error')) return 'bad';
+  const c = requireSb();
+  const access_token = params.get('access_token');
+  const refresh_token = params.get('refresh_token');
+  const code = params.get('code');
+  const token_hash = params.get('token_hash');
+  let error: unknown = null;
+  if (access_token && refresh_token) ({ error } = await c.auth.setSession({ access_token, refresh_token }));
+  else if (code) ({ error } = await c.auth.exchangeCodeForSession(code));
+  else if (token_hash) ({ error } = await c.auth.verifyOtp({ token_hash, type: 'signup' }));
+  else return 'bad';
+  if (error) return /expired/i.test(friendly(error)) ? 'expired' : 'bad';
+  await restoreSession();
+  return useStore.getState().account ? 'ok' : 'bad';
 }
 
 export async function signIn(email: string, password: string) {

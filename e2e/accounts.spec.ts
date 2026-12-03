@@ -1,4 +1,4 @@
-import { expect, mockState, test } from './support/fixtures';
+import { expect, MOCK, mockState, test } from './support/fixtures';
 
 test.describe('accounts', () => {
   test('a new person signs up, picks a username, onboards, and their profile is backed up', async ({ page }) => {
@@ -23,6 +23,52 @@ test.describe('accounts', () => {
     await expect
       .poll(async () => Object.values((await mockState()).userData).some((u: any) => u.profile?.name === 'Newbie'), { timeout: 15_000 })
       .toBe(true);
+  });
+
+  test('a new account confirms its email before it can sign in', async ({ page, store }) => {
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/welcome$/);
+    await page.getByPlaceholder('you@example.com').fill('confirm-me@example.com');
+    await page.getByPlaceholder('At least 8 characters').fill('secret123');
+    await page.getByRole('checkbox', { name: /Terms of Use/ }).click();
+    await page.getByRole('checkbox', { name: /health and fitness data/ }).click();
+    await page.getByText('Create account').last().click();
+    await expect(page.getByText('Check your email')).toBeVisible();
+    await expect(page.getByText(/confirm-me@example.com/)).toBeVisible();
+    const signup = (await mockState()).log.find((l: any) => l.op === 'signup');
+    expect(signup.redirectTo).toMatch(/\/auth-callback$/);
+
+    // signing in before confirming explains why, and offers to resend
+    await page.getByRole('button', { name: /I’ve confirmed/ }).click();
+    await expect(page.getByText(/Confirm your email first/)).toBeVisible();
+    await page.getByRole('button', { name: 'Resend the email' }).click();
+    await expect.poll(async () => (await mockState()).log.some((l: any) => l.op === 'resend')).toBe(true);
+    expect((await store()).account).toBeFalsy();
+
+    // tapping the link in the email signs them in and carries on with setup
+    const { link } = await (await fetch(`${MOCK}/__confirm?email=confirm-me@example.com`)).json();
+    await page.goto(link);
+    await expect(page.getByText('Pick your @username')).toBeVisible();
+    expect(page.url()).not.toContain('access_token');
+    await page.getByPlaceholder('kelly', { exact: true }).fill('confirmed');
+    await page.getByPlaceholder('Kelly', { exact: true }).fill('Confirmed');
+    await page.getByText('Save').last().click();
+    await expect(page).toHaveURL(/\/onboarding/);
+    // what they agreed to at sign-up is in the account's consent log
+    await expect
+      .poll(async () =>
+        (await mockState()).consents
+          .filter((c: any) => c.user_id.startsWith('uN'))
+          .map((c: any) => c.kind)
+          .sort(),
+      )
+      .toEqual(['health_data', 'terms_privacy']);
+  });
+
+  test('an expired confirmation link explains what to do', async ({ page }) => {
+    await page.goto('/auth-callback#error=access_denied&error_code=otp_expired');
+    await expect(page.getByText(/This link has expired/)).toBeVisible();
+    expect(page.url()).not.toContain('error=');
   });
 
   test('signing in on a new phone restores profile, body log and custom exercises', async ({ page, store }) => {

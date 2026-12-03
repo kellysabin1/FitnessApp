@@ -138,7 +138,7 @@ Postgres Row-Level Security (RLS). The **service-role key** (bypasses RLS) exist
   scoring incl. plan-only mode and streaks, anon access). Run against local Postgres 16 with a mocked
   `auth.uid()`; also run as an upgrade test from the previous schema version.
 
-**Accounts are required** (since v5): the welcome screen gates the app; sign-in restores everything. Private
+**Accounts are required** (since v5): the welcome screen gates the app; sign-in restores everything. Sign-up needs email confirmation: the link returns to `/auth-callback` (`rep://auth-callback` in the app), which sets the session (`finishEmailLink` in `src/social/api.ts`). Private
 account data lives in owner-only tables — `user_data` (profile, settings incl. active split, custom exercises,
 `splits` and `targets` as JSON documents capped at ~300 KB each — v6). Workouts carry `split_id` /
 `split_workout_id` (v7) so "Up next" survives a reinstall and `body_entries`

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 import { Body, Button, Card, Chip, Divider, Eyebrow, Field, H2, Heart, Row, Screen } from '@/src/components/ui';
-import { saveProfile, sendPasswordReset, signIn, signOut, signUp, USERNAME_RE } from '@/src/social/api';
+import { resendConfirmation, saveProfile, sendPasswordReset, signIn, signOut, signUp, USERNAME_RE } from '@/src/social/api';
 import { Checkbox, TextLink } from '@/src/components/Checkbox';
 import { recordConsent } from '@/src/consent';
 import { useStore } from '@/src/store';
@@ -27,23 +27,92 @@ export function SignIn({ intro, padTop = false }: { intro?: React.ReactNode; pad
   const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [agreeHealth, setAgreeHealth] = useState(false);
+  // signed up, waiting for them to tap the link in the confirmation email
+  const [checkEmail, setCheckEmail] = useState(false);
+  // tried to sign in before confirming
+  const [unconfirmed, setUnconfirmed] = useState(false);
 
   const submit = async () => {
     setBusy(true);
     setMsg(null);
+    setUnconfirmed(false);
     try {
       if (mode === 'up') {
         // explicit, separate consents — saved to the account log once the profile exists
         await recordConsent('terms_privacy');
         await recordConsent('health_data');
-        await signUp(email, password);
+        if ((await signUp(email, password)) === 'check_email') setCheckEmail(true);
       } else await signIn(email, password);
     } catch (e) {
-      setMsg({ text: (e as Error).message });
+      const text = (e as Error).message;
+      if (/Confirm your email/i.test(text)) setUnconfirmed(true);
+      setMsg({ text });
     } finally {
       setBusy(false);
     }
   };
+
+  const resend = async () => {
+    setMsg(null);
+    try {
+      await resendConfirmation(email);
+      setMsg({ text: `Sent again to ${email.trim()}. It can take a minute — check spam too.`, ok: true });
+    } catch (e) {
+      setMsg({ text: (e as Error).message });
+    }
+  };
+
+  if (checkEmail) {
+    return (
+      <Screen padTop={padTop} contentStyle={{ gap: space(5) }}>
+        <Row gap={2}>
+          <Heart size={16} />
+          <Eyebrow>One more step</Eyebrow>
+        </Row>
+        <H2>Check your email</H2>
+        <Body muted>
+          We sent a link to {email.trim()}. Open it on this phone to confirm it’s you, and you’ll come straight back to rep., signed in.
+        </Body>
+        <Body muted style={{ fontSize: 13 }}>
+          This stops anyone from making an account with your email address.
+        </Body>
+        <Button
+          title="I’ve confirmed — sign me in"
+          loading={busy}
+          onPress={() => {
+            setCheckEmail(false);
+            setMode('in');
+            void (async () => {
+              setBusy(true);
+              try {
+                await signIn(email, password);
+              } catch (e) {
+                const text = (e as Error).message;
+                if (/Confirm your email/i.test(text)) {
+                  setUnconfirmed(true);
+                  setCheckEmail(true);
+                }
+                setMsg({ text });
+              } finally {
+                setBusy(false);
+              }
+            })();
+          }}
+        />
+        <Button title="Resend the email" variant="secondary" onPress={resend} />
+        <Button
+          title="Use a different email"
+          variant="ghost"
+          small
+          onPress={() => {
+            setCheckEmail(false);
+            setMsg(null);
+          }}
+        />
+        {msg ? <Body style={{ fontSize: 14, color: msg.ok ? colors.latte : colors.sand }}>{msg.text}</Body> : null}
+      </Screen>
+    );
+  }
 
   const reset = async () => {
     if (!email.trim()) return setMsg({ text: 'Type your email first, then tap “Forgot password”.' });
@@ -114,6 +183,7 @@ export function SignIn({ intro, padTop = false }: { intro?: React.ReactNode; pad
           onPress={submit}
         />
         {mode === 'in' ? <Button title="Forgot password?" variant="ghost" small onPress={reset} /> : null}
+        {unconfirmed ? <Button title="Resend confirmation email" variant="secondary" small onPress={resend} /> : null}
         {msg ? <Body style={{ fontSize: 14, color: msg.ok ? colors.latte : colors.sand }}>{msg.text}</Body> : null}
         <Text style={{ fontFamily: fonts.body, fontSize: 12, lineHeight: 20, color: colors.textMuted, marginTop: space(4) }}>
           <TextLink title="Privacy Policy" onPress={() => router.push('/privacy')} />

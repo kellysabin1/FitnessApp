@@ -48,8 +48,9 @@ automatically (a few minutes). Close and reopen rep. to get it. The only excepti
 
 - **On your phone:** everything you log is saved in the app itself, so it works offline.
   ⚠️ In the home-screen version, deleting the rep. icon deletes that copy.
-- **In your account (Supabase):** once signed in, your finished workouts and steps are backed up, so you
-  can sign in on a new phone and get them back.
+- **In your account (Supabase):** your profile, workouts, body log, splits, targets and steps are backed
+  up, so you can sign in on a new phone and get them back. Sleep, heart rate, HRV and the coach chat stay on
+  the phone. New accounts confirm their email address by tapping a link first.
 - **What friends can see:** only people in a challenge with you, and only your workouts and steps from
   _inside that challenge's dates_. Strangers see nothing. These rules live in the database itself, so
   they can't be bypassed from the app.

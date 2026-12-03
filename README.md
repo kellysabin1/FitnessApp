@@ -18,11 +18,14 @@ A moody workout tracker in bone, espresso, burnt olive and oxide with a built-in
   - **Oura**: readiness, sleep score, HRV and steps, through Oura's official API.
 - **AI coach (Claude)**: a weekly plan (focus, 3–4 recommendations with specific exercises, a step goal you can apply with one tap, and recovery advice) plus a chat that knows your goals, lifts and recovery data.
 
-Everything is stored on your phone. The only things that leave it are what's sent to your own coach server when you use the AI coach, and the Oura sign-in.
+**Where your data lives.** rep. needs an account (email + password, confirmed by email). Your profile, workouts, body log,
+splits, targets and daily steps are saved on the phone and backed up to your account in rep.'s database (Supabase). Sleep,
+heart rate, HRV, readiness and your coach chat stay on the phone. When you use the AI coach, a summary of your data goes to Anthropic's Claude
+(not used for training). Full details: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Friends & challenges
 
-- **Accounts** (email + password) with an @username; signing in also backs up your workouts.
+- **Accounts** (email + password, email confirmed) with an @username; signing in also backs up your workouts.
 - **Friends**: search by @username, send/accept requests.
 - **Two kinds of challenge**: _Any workout_ (everything members log counts; an optional shared plan earns
   bonus points) or _Group plan_ (only the plan's workouts count). Plans can use routines or custom workouts.
@@ -40,7 +43,11 @@ enforced in the database (`supabase/schema.sql`); `supabase/rls_test.sql` checks
 
 ### Friends & challenges setup
 
-1. Create a Supabase project. In **Authentication → Providers → Email**, turn **Confirm email** off.
+1. Create a Supabase project. In **Authentication → Sign In / Providers → Email**, leave **Confirm email** on. In
+   **Authentication → URL Configuration → Redirect URLs**, add `rep://auth-callback` (the iPhone app) and
+   `https://<your rep-app address>/auth-callback` (the web app), so the confirmation link opens rep. and signs the person in.
+   Supabase's built-in email sender only allows a few emails an hour; before inviting more than a handful of people, set up custom
+   SMTP (Authentication → Emails → SMTP Settings).
 2. **SQL Editor → New query**: paste all of `supabase/schema.sql` → **Run**. It's safe to re-run, and
    re-running it is also how you apply updates.
 3. Render → **rep-coach** → Environment: add `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secret) and

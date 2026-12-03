@@ -8,6 +8,7 @@ import { askCoach, generatePlan } from '@/src/coach';
 import { rememberThis } from '@/src/coachMemoryStore';
 import { hasConsent } from '@/src/consent';
 import { CoachConsentBody } from '@/src/components/CoachGate';
+import { CoachDisclaimer, CoachKnows } from '@/src/components/CoachSafety';
 import { Dictate } from '@/src/components/VoiceButton';
 import { appendDictation } from '@/src/voice';
 import { useStore } from '@/src/store';
@@ -105,6 +106,12 @@ export default function Coach() {
           <Display style={{ marginTop: space(2) }}>
             Trainer in <Italic>your pocket.</Italic>
           </Display>
+          <CoachDisclaimer style={{ marginTop: space(3) }} />
+
+          {/* What it plans around: equipment and injuries, visible and editable */}
+          <View style={{ marginTop: space(4) }}>
+            <CoachKnows />
+          </View>
 
           {/* Plan */}
           <Card tone="satin" style={{ marginTop: space(6) }}>

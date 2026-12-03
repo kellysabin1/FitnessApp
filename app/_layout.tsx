@@ -98,6 +98,7 @@ export default function RootLayout() {
         <Stack.Screen name="your-data" options={{ presentation: 'modal', title: 'Privacy & your data' }} />
         <Stack.Screen name="consent" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="reset-password" options={{ headerShown: false }} />
+        <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
         <Stack.Screen name="join/[code]" options={{ headerShown: false }} />
       </Stack>
     </ThemeProvider>
