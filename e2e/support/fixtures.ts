@@ -40,7 +40,7 @@ type Fixtures = {
   /** fail the test on any uncaught page error */
   pageErrors: string[];
   /** put data on "the phone" as a signed-in user, then open a path */
-  seed: (state: Record<string, unknown>, path?: string) => Promise<void>;
+  seed: (state: Record<string, unknown>, path?: string, opts?: { signedIn?: boolean }) => Promise<void>;
   /** read the app's saved state from the phone */
   store: () => Promise<any>;
 };
@@ -65,12 +65,13 @@ export const test = base.extend<Fixtures>({
     await use(page);
   },
   seed: async ({ page }, use) => {
-    await use(async (state, path = '/') => {
+    await use(async (state, path = '/', { signedIn = true } = {}) => {
       await page.goto('/');
       await page.evaluate(
         ([key, authKey, s, session]) => {
           localStorage.setItem(key, JSON.stringify({ state: s, version: 0 }));
-          localStorage.setItem(authKey, JSON.stringify(session));
+          if (session) localStorage.setItem(authKey, JSON.stringify(session));
+          else localStorage.removeItem(authKey);
         },
         [
           STORE_KEY,
@@ -89,13 +90,13 @@ export const test = base.extend<Fixtures>({
             splits: [],
             targets: [],
             server: { url: '', token: '' },
-            account: ACCOUNT,
-            dataOwner: 'uA',
+            account: signedIn ? ACCOUNT : undefined,
+            dataOwner: signedIn ? 'uA' : undefined,
             consents: CORE_CONSENTS,
             userDataUpdatedAt: '2026-11-20T00:00:00.000Z',
             ...state,
           },
-          SESSION(),
+          signedIn ? SESSION() : null,
         ] as const,
       );
       await page.goto(path);

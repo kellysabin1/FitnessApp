@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Body, Button, Card, Divider, Field, H2, Icon, Row, Screen } from '@/src/components/ui';
 import { hasConsent, recordConsent } from '@/src/consent';
-import { deleteAccount, downloadExport } from '@/src/social/account-data';
+import { deleteAccount, deletePhoneData, downloadExport } from '@/src/social/account-data';
 import { useStore } from '@/src/store';
 import { colors, fonts, space } from '@/src/theme';
 
@@ -38,12 +38,15 @@ export default function YourData() {
     <Screen padTop={false} contentStyle={{ gap: space(5), paddingBottom: space(16) }}>
       <Body muted>
         rep. keeps your data to run the app for you — never sold, no ads, no trackers. Body measurements are only ever visible to you.
+        {account ? '' : ' Without an account, all of it stays on this phone.'}
       </Body>
 
       <Card style={{ gap: space(3) }}>
         <H2 style={{ fontSize: 20 }}>Download my data</H2>
         <Body muted style={{ fontSize: 13 }}>
-          Everything in your account plus what’s only on this phone (wearable data, coach chat), as one JSON file.
+          {account
+            ? 'Everything in your account plus what’s only on this phone (wearable data, coach chat), as one JSON file.'
+            : 'You don’t have an account, so everything is only on this phone. This saves all of it as one JSON file.'}
         </Body>
         <Button
           small
@@ -51,7 +54,6 @@ export default function YourData() {
           icon="download-outline"
           title="Download my data"
           loading={busy === 'export'}
-          disabled={!account}
           onPress={() => run('export', async () => `Saved ${await downloadExport()}`)}
         />
       </Card>
@@ -100,49 +102,84 @@ export default function YourData() {
 
       {msg ? <Body style={{ fontSize: 14, color: msg.ok ? colors.olive : colors.sand }}>{msg.text}</Body> : null}
 
-      <Card style={{ gap: space(3), borderColor: 'rgba(99,58,56,0.6)' }}>
-        <H2 style={{ fontSize: 20 }}>Delete my account</H2>
-        <Body muted style={{ fontSize: 13 }}>
-          Permanently deletes your account and everything in it: profile, workouts, body log, steps, splits, targets, friends, challenges
-          you created (for everyone in them), your feed posts and reminders. You’ll be signed out everywhere. This can’t be undone —
-          download your data first if you want a copy.
-        </Body>
-        {!deleting ? (
-          <Button small variant="danger" title="Delete my account…" disabled={!account} onPress={() => setDeleting(true)} />
-        ) : (
-          <View style={{ gap: space(3) }}>
-            <Field
-              label="Your password"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete="current-password"
-            />
-            <Field
-              label="Type DELETE to confirm"
-              voice={false}
-              value={confirmText}
-              onChangeText={setConfirmText}
-              autoCapitalize="characters"
-              placeholder="DELETE"
-            />
-            <Button
-              variant="danger"
-              title="Permanently delete my account"
-              loading={busy === 'delete'}
-              disabled={!password || confirmText.trim() !== 'DELETE'}
-              onPress={() =>
-                run('delete', async () => {
-                  await deleteAccount(password);
+      {!account ? (
+        <Card style={{ gap: space(3), borderColor: 'rgba(99,58,56,0.6)' }}>
+          <H2 style={{ fontSize: 20 }}>Delete my data</H2>
+          <Body muted style={{ fontSize: 13 }}>
+            You don’t have an account, so rep. holds nothing about you anywhere but this phone. This erases it all from this phone: profile,
+            workouts, body log, steps, wearable data, splits, targets and coach chat. This can’t be undone — download your data first if you
+            want a copy.
+          </Body>
+          {!deleting ? (
+            <Button small variant="danger" title="Delete my data…" onPress={() => setDeleting(true)} />
+          ) : (
+            <View style={{ gap: space(3) }}>
+              <Field
+                label="Type DELETE to confirm"
+                voice={false}
+                value={confirmText}
+                onChangeText={setConfirmText}
+                autoCapitalize="characters"
+                placeholder="DELETE"
+              />
+              <Button
+                variant="danger"
+                title="Erase everything on this phone"
+                disabled={confirmText.trim() !== 'DELETE'}
+                onPress={() => {
+                  deletePhoneData();
                   router.replace('/welcome');
-                })
-              }
-            />
-            <Button small variant="ghost" title="Cancel" onPress={() => setDeleting(false)} />
-          </View>
-        )}
-      </Card>
+                }}
+              />
+              <Button small variant="ghost" title="Cancel" onPress={() => setDeleting(false)} />
+            </View>
+          )}
+        </Card>
+      ) : (
+        <Card style={{ gap: space(3), borderColor: 'rgba(99,58,56,0.6)' }}>
+          <H2 style={{ fontSize: 20 }}>Delete my account</H2>
+          <Body muted style={{ fontSize: 13 }}>
+            Permanently deletes your account and everything in it: profile, workouts, body log, steps, splits, targets, friends, challenges
+            you created (for everyone in them), your feed posts and reminders. You’ll be signed out everywhere. This can’t be undone —
+            download your data first if you want a copy.
+          </Body>
+          {!deleting ? (
+            <Button small variant="danger" title="Delete my account…" onPress={() => setDeleting(true)} />
+          ) : (
+            <View style={{ gap: space(3) }}>
+              <Field
+                label="Your password"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                autoCapitalize="none"
+                autoComplete="current-password"
+              />
+              <Field
+                label="Type DELETE to confirm"
+                voice={false}
+                value={confirmText}
+                onChangeText={setConfirmText}
+                autoCapitalize="characters"
+                placeholder="DELETE"
+              />
+              <Button
+                variant="danger"
+                title="Permanently delete my account"
+                loading={busy === 'delete'}
+                disabled={!password || confirmText.trim() !== 'DELETE'}
+                onPress={() =>
+                  run('delete', async () => {
+                    await deleteAccount(password);
+                    router.replace('/welcome');
+                  })
+                }
+              />
+              <Button small variant="ghost" title="Cancel" onPress={() => setDeleting(false)} />
+            </View>
+          )}
+        </Card>
+      )}
     </Screen>
   );
 }

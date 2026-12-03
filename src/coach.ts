@@ -42,8 +42,8 @@ export function buildCoachContext(): string {
   lines.push(`Goals: ${p.goals.map((g) => GOAL_LABEL[g]).join(', ') || 'not set'}`);
   lines.push(`Experience: ${p.experience}; wants to train ${p.daysPerWeek} days/week`);
   lines.push(`Current step goal: ${p.stepGoal}`);
-  lines.push(`Equipment: ${p.equipment || 'unknown'}`);
-  if (p.notes) lines.push(`Notes/injuries/preferences: ${p.notes}`);
+  lines.push(`Equipment: ${p.equipment.trim() || 'not given — ask before prescribing equipment'}`);
+  lines.push(`Injuries/limitations/preferences: ${p.notes.trim() || 'none noted'}`);
   const memory = memoryForCoach(p.coachMemory);
   if (memory) lines.push(memory);
 

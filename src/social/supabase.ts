@@ -38,6 +38,9 @@ export function requireSb(): SupabaseClient {
 export function friendly(e: unknown): string {
   const msg = (e as { message?: string })?.message ?? String(e);
   if (/Invalid login credentials/i.test(msg)) return 'Wrong email or password.';
+  if (/Email not confirmed/i.test(msg)) return 'Confirm your email first: tap the link we emailed you, then sign in.';
+  if (/rate limit|only request this after/i.test(msg)) return 'Too many emails just now. Wait a minute, then try again.';
+  if (/otp_expired|link is invalid or has expired|token has expired/i.test(msg)) return 'That link has expired or was already used.';
   if (/User already registered/i.test(msg)) return 'That email already has an account — sign in instead.';
   if (/Password should be at least/i.test(msg)) return 'Password needs at least 8 characters.';
   if (/profiles_username_key|duplicate key.*username/i.test(msg)) return 'That username is taken.';

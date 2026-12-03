@@ -10,6 +10,11 @@ const today = () => {
 };
 
 let db;
+/** A JWT-shaped (unsigned) access token: supabase-js reads its expiry when a confirmation link sets the session. */
+const jwt = (sub) => {
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  return `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub, aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
+};
 function fresh() {
   return {
     users: {
@@ -158,6 +163,15 @@ http
         return send(200, { ok: true });
       }
       if (url.pathname === '/__state') return send(200, db);
+      // "tap the link in the confirmation email": confirms the account and returns where the link lands
+      if (url.pathname === '/__confirm') {
+        const u = Object.values(db.users).find((x) => x.email === url.searchParams.get('email'));
+        if (!u) return send(404, { error: 'no such user' });
+        u.confirmed = true;
+        return send(200, {
+          link: `/auth-callback#access_token=${u.token}&refresh_token=r-${u.id}&expires_in=3600&token_type=bearer&type=signup`,
+        });
+      }
 
       // ── rep-coach server stand-ins
       if (url.pathname === '/reminders/status') return send(200, { push: true, email: false });
@@ -184,13 +198,22 @@ http
       // ── auth
       if (url.pathname === '/auth/v1/signup') {
         const id = 'uN' + db.nextUser++;
-        const u = { id, email: body.email, password: body.password, token: 'tok-' + id };
+        // emails starting "confirm" behave like a project with "Confirm email" on: no session until the link is tapped
+        const needsConfirm = /^confirm/.test(body.email);
+        const u = { id, email: body.email, password: body.password, token: needsConfirm ? jwt(id) : 'tok-' + id, confirmed: !needsConfirm };
         db.users[id] = u;
-        db.log.push({ op: 'signup', email: u.email });
+        db.log.push({ op: 'signup', email: u.email, redirectTo: url.searchParams.get('redirect_to') });
+        if (needsConfirm)
+          return send(200, { id, email: u.email, aud: 'authenticated', identities: [{ id }], confirmation_sent_at: new Date() });
         return send(200, session(u));
+      }
+      if (url.pathname === '/auth/v1/resend') {
+        db.log.push({ op: 'resend', email: body?.email });
+        return send(200, {});
       }
       if (url.pathname === '/auth/v1/token') {
         const u = Object.values(db.users).find((x) => x.email === body?.email && x.password === body?.password);
+        if (u && u.confirmed === false) return send(400, { error_code: 'email_not_confirmed', msg: 'Email not confirmed' });
         return u
           ? send(200, session(u))
           : send(400, { error: 'invalid_grant', error_description: 'Invalid login credentials', msg: 'Invalid login credentials' });

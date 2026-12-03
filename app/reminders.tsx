@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Switch, Text, View } from 'react-native';
 import { Body, Button, Card, Divider, Icon, Row, Screen } from '@/src/components/ui';
@@ -24,6 +25,23 @@ const PUSH_HELP: Record<PushState, string> = {
 };
 
 export default function Reminders() {
+  const signedIn = useStore((s) => !!s.account?.username);
+  // reminders are sent by rep.'s server at your chosen time, so they need an account
+  if (!signedIn) {
+    return (
+      <Screen padTop={false} contentStyle={{ gap: space(5) }}>
+        <Body muted>
+          Reminders are sent by rep.’s server at the time you choose, so they need a free rep. account. Everything already on this phone
+          comes with you.
+        </Body>
+        <Button title="Create an account or sign in" onPress={() => router.push('/account')} />
+      </Screen>
+    );
+  }
+  return <ReminderSettingsScreen />;
+}
+
+function ReminderSettingsScreen() {
   const restDay = useStore((s) => s.restDay);
   const [r, setR] = useState<ReminderSettings | null>(null);
   const [push, setPush] = useState<PushState | null>(null);

@@ -15,12 +15,15 @@ const tab = (title: string, icon: IconName, activeIcon: IconName) => ({
 
 export default function TabLayout() {
   const onboarded = useStore((s) => s.onboarded);
-  const signedIn = useStore((s) => !!s.account?.username);
+  const account = useStore((s) => s.account);
   const consents = useStore((s) => s.consents);
-  // An account is required for the whole app (when the account server is configured).
-  if (socialEnabled() && !signedIn) return <Redirect href="/welcome" />;
-  // …and so is agreeing to the terms and to health data being stored (REP-6).
-  if (socialEnabled() && !hasCoreConsent(consents)) return <Redirect href="/consent" />;
+  // No account needed to use rep.: logging, body tracking and Apple Health work on the phone alone. An account
+  // is asked for only for the AI coach, Oura, friends & challenges, reminders and backup.
+  // Brand new (or signed up but no @username yet): the welcome screen.
+  if (!onboarded && !account) return <Redirect href="/welcome" />;
+  if (socialEnabled() && account && !account.username) return <Redirect href="/welcome" />;
+  // Agreeing to the terms and to health data being stored comes first either way (REP-6).
+  if (!hasCoreConsent(consents)) return <Redirect href="/consent" />;
   if (!onboarded) return <Redirect href="/onboarding" />;
 
   return (

@@ -8,6 +8,7 @@ import { checkCoachAccess, isCoachConfigured, usesAccountForCoach } from '../api
 import { hasConsent, recordConsent } from '../consent';
 import { useStore } from '../store';
 import { colors, space } from '../theme';
+import { CoachDisclaimer } from './CoachSafety';
 import { Body, Button, Card, Eyebrow, H2, Icon, Row } from './ui';
 
 /** What the coach sends to Anthropic — shown wherever someone is asked to allow it. */
@@ -28,16 +29,23 @@ export function CoachConsentBody() {
         <Icon name="shield-checkmark-outline" size={15} color={colors.latte} />
         <Eyebrow color={colors.latte}>What the coach uses</Eyebrow>
       </Row>
-      <Body>Each time you ask the coach something, rep. sends this to Anthropic’s Claude AI so it can answer with your data in mind:</Body>
+      <Body>
+        Who sees your sleep, HRV and the rest: only Anthropic’s Claude AI, to write each answer. It isn’t used to train AI models, and
+        rep.’s server doesn’t keep a copy.
+      </Body>
+      <Body muted style={{ fontSize: 14 }}>
+        Each time you ask the coach something, rep. sends this to Anthropic so the answer fits you:
+      </Body>
       {COACH_DATA_ITEMS.map((t) => (
         <Body key={t} muted style={{ fontSize: 14 }}>
           · {t}
         </Body>
       ))}
       <Body muted style={{ fontSize: 13 }}>
-        Anthropic processes it for rep. and may not use it to train its models. rep.’s server doesn’t keep it, and your chat stays on this
-        phone. You can turn the coach off any time in You → Privacy & your data.
+        Anthropic processes it only for rep., and its commercial terms don’t allow training on it. Your chat stays on this phone. You can
+        turn the coach off any time in You → Privacy & your data.
       </Body>
+      <CoachDisclaimer />
       <Button
         title="Allow the AI coach"
         icon="checkmark"
@@ -93,7 +101,13 @@ export function CoachGate({ children, alternatives }: { children: ReactNode; alt
   const state = useCoachGate();
   const username = useStore((s) => s.account?.username);
 
-  if (state === 'ready') return <>{children}</>;
+  if (state === 'ready')
+    return (
+      <>
+        {children}
+        <CoachDisclaimer style={{ marginTop: space(3) }} />
+      </>
+    );
   if (state === 'checking')
     return (
       <Row gap={2}>
@@ -118,7 +132,10 @@ export function CoachGate({ children, alternatives }: { children: ReactNode; alt
       body: `It’s invite-only for now — ask the person who shared rep. with you to switch it on${username ? ` for @${username}` : ''}.`,
     },
     signed_out: { title: 'Sign in again to use the coach', body: 'Your sign-in expired on this device.' },
-    not_set_up: { title: 'Sign in to use the coach', body: 'The AI coach works with a rep. account (You → Account).' },
+    not_set_up: {
+      title: 'Make an account to use the coach',
+      body: 'The AI coach runs through rep.’s server, so it needs a free rep. account. Everything already on this phone comes with you.',
+    },
   }[state];
   return (
     <Card tone="satin" style={{ gap: space(3) }}>
@@ -128,7 +145,13 @@ export function CoachGate({ children, alternatives }: { children: ReactNode; alt
       </Row>
       <H2>{copy.title}</H2>
       <Body muted>{copy.body}</Body>
-      {state !== 'no_access' ? <Button small title="Go to my account" onPress={() => router.push('/account')} /> : null}
+      {state !== 'no_access' ? (
+        <Button
+          small
+          title={state === 'not_set_up' ? 'Create an account or sign in' : 'Go to my account'}
+          onPress={() => router.push('/account')}
+        />
+      ) : null}
       {alternatives}
     </Card>
   );

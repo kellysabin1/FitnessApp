@@ -8,6 +8,7 @@ import { askCoach, generatePlan } from '@/src/coach';
 import { rememberThis } from '@/src/coachMemoryStore';
 import { hasConsent } from '@/src/consent';
 import { CoachConsentBody } from '@/src/components/CoachGate';
+import { CoachDisclaimer, CoachKnows } from '@/src/components/CoachSafety';
 import { Dictate } from '@/src/components/VoiceButton';
 import { appendDictation } from '@/src/voice';
 import { useStore } from '@/src/store';
@@ -105,6 +106,12 @@ export default function Coach() {
           <Display style={{ marginTop: space(2) }}>
             Trainer in <Italic>your pocket.</Italic>
           </Display>
+          <CoachDisclaimer style={{ marginTop: space(3) }} />
+
+          {/* What it plans around: equipment and injuries, visible and editable */}
+          <View style={{ marginTop: space(4) }}>
+            <CoachKnows />
+          </View>
 
           {/* Plan */}
           <Card tone="satin" style={{ marginTop: space(6) }}>
@@ -324,10 +331,10 @@ type Locked = 'signed_out' | 'session_expired' | 'no_access' | 'wrong_password';
 
 const LOCKED: Record<Locked, { eyebrow: string; title: string; body: string; cta: string; to: '/account' | '/you' }> = {
   signed_out: {
-    eyebrow: 'Coach not set up',
-    title: 'Sign in to use your coach',
-    body: 'The AI coach is invite-only and works through your rep. account. Sign in, then ask whoever shared rep. with you to switch on coach access.',
-    cta: 'Sign in or create an account',
+    eyebrow: 'Needs an account',
+    title: 'Make an account to use your coach',
+    body: 'The AI coach runs through rep.’s server, so it needs a free rep. account. It’s invite-only for now: once you’re signed in, ask whoever shared rep. with you to switch on coach access. Everything already on this phone comes with you.',
+    cta: 'Create an account or sign in',
     to: '/account',
   },
   session_expired: {

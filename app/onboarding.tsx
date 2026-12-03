@@ -1,5 +1,6 @@
 import { Redirect } from 'expo-router';
 import { socialEnabled } from '@/src/config';
+import { hasCoreConsent } from '@/src/consent';
 import { finishSetup } from '@/src/social/invite';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
@@ -55,7 +56,9 @@ export default function Onboarding() {
 
   const canNext = step === 0 ? name.trim().length > 0 : step === 1 ? goals.length > 0 : true;
 
-  if (socialEnabled() && !s.account?.username) return <Redirect href="/welcome" />;
+  // no account needed, but an account that's half set up (no @username yet) finishes that first
+  if (socialEnabled() && s.account && !s.account.username) return <Redirect href="/welcome" />;
+  if (!hasCoreConsent(s.consents)) return <Redirect href="/consent" />;
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

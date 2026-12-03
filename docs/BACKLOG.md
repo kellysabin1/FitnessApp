@@ -82,7 +82,7 @@ budget, and access can't be revoked per person.
 **Scope**
 
 - Configure custom SMTP in Supabase (e.g. Resend/Postmark/SES) with a sending domain (SPF/DKIM).
-- Turn **Confirm email** on; app handles the "check your inbox" state and resend.
+- Turn **Confirm email** on; app handles the "check your inbox" state and resend. (App side done Dec 2026: check-your-inbox screen, resend, `/auth-callback` deep link. Dashboard switch and SMTP still to do.)
 - Enable Supabase CAPTCHA (hCaptcha/Turnstile) on sign-up and password reset.
 - Password reset deep-links back into the app and sets a new password.
 

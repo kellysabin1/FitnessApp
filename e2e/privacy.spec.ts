@@ -14,6 +14,8 @@ test('privacy policy and terms are readable before signing in', async ({ page })
 
 test('sign-up needs both agreements, and they are saved to the account once it exists', async ({ page }) => {
   await page.goto('/welcome');
+  await page.getByRole('button', { name: 'I have an account — sign in' }).click();
+  await page.getByText('Create account', { exact: true }).first().click();
   await page.getByPlaceholder('you@example.com').fill('new@example.com');
   await page.getByPlaceholder('At least 8 characters').fill('secret123');
   const create = page.getByRole('button', { name: 'Create account' });
