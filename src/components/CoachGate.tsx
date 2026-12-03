@@ -12,7 +12,7 @@ import { Body, Button, Card, Eyebrow, H2, Icon, Row } from './ui';
 
 /** What the coach sends to Anthropic — shown wherever someone is asked to allow it. */
 export const COACH_DATA_ITEMS = [
-  'Your profile: name, age, sex, height, goals, experience, equipment, injuries or preferences you’ve typed in',
+  'Your profile: name, age, sex, height, goals, experience, equipment, injuries or preferences you’ve typed in, and anything you’ve saved for the coach to remember',
   'Weight and body-fat entries, and your targets and current split',
   'Your recent workouts and estimated maxes',
   'A 7-day summary from connected wearables (sleep, heart rate, HRV, steps)',

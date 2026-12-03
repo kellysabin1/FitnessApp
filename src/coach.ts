@@ -1,4 +1,5 @@
 import { serverPost } from './api';
+import { memoryForCoach, newSuggestions } from './coachMemory';
 import { CATEGORY_LABEL, allExercises } from './exercises';
 import { personalRecords, finished, lastNDates, setsDone, workoutDurationMin, latestBody } from './stats';
 import type { CoachPlan } from './store';
@@ -43,6 +44,8 @@ export function buildCoachContext(): string {
   lines.push(`Current step goal: ${p.stepGoal}`);
   lines.push(`Equipment: ${p.equipment || 'unknown'}`);
   if (p.notes) lines.push(`Notes/injuries/preferences: ${p.notes}`);
+  const memory = memoryForCoach(p.coachMemory);
+  if (memory) lines.push(memory);
 
   // Weight trend
   const weights = s.body.filter((b) => b.weightKg != null).slice(-8);
@@ -116,15 +119,16 @@ export function buildCoachContext(): string {
   return lines.join('\n');
 }
 
-export async function askCoach(message: string): Promise<string> {
+/** Ask the coach. `remember` = things it offers to remember (the person decides whether to save them). */
+export async function askCoach(message: string): Promise<{ reply: string; remember: string[] }> {
   const s = useStore.getState();
   const history = s.coach.slice(-20).map((m) => ({ role: m.role, content: m.text }));
-  const { reply } = await serverPost<{ reply: string }>('/coach/chat', {
+  const { reply, remember } = await serverPost<{ reply: string; remember?: string[] }>('/coach/chat', {
     context: buildCoachContext(),
     history,
     message,
   });
-  return reply;
+  return { reply, remember: newSuggestions(remember, useStore.getState().profile.coachMemory ?? []) };
 }
 
 const library = () => allExercises().map((e) => e.name);

@@ -90,6 +90,7 @@ export default function RootLayout() {
         <Stack.Screen name="target/[id]" options={{ title: '' }} />
         <Stack.Screen name="target-new" options={{ presentation: 'modal', title: 'New target' }} />
         <Stack.Screen name="reminders" options={{ presentation: 'modal', title: 'Reminders' }} />
+        <Stack.Screen name="coach-memory" options={{ presentation: 'modal', title: 'What your coach remembers' }} />
         <Stack.Screen name="tutorial" options={{ presentation: 'modal', title: 'How rep. works' }} />
         <Stack.Screen name="privacy" options={{ presentation: 'modal', title: 'Privacy Policy' }} />
         <Stack.Screen name="terms" options={{ presentation: 'modal', title: 'Terms of Use' }} />

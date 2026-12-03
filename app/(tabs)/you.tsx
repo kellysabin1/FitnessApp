@@ -125,6 +125,19 @@ export default function You() {
       {/* Coach first — it's the one thing that needs setting up */}
       <SectionHeader title="Coach" />
       <CoachSettings />
+      <Card onPress={() => router.push('/coach-memory')}>
+        <Connection
+          icon="bookmark-outline"
+          tint={colors.latte}
+          title="What your coach remembers"
+          sub={
+            s.profile.coachMemory?.length
+              ? `${s.profile.coachMemory.length} saved — preferences, injuries, equipment and schedule. Tap to edit.`
+              : 'Tell your coach about injuries, equipment, schedule and what you like or don’t.'
+          }
+          action={<Icon name="chevron-forward" size={18} color={colors.textMuted} />}
+        />
+      </Card>
 
       {/* Connections */}
       <SectionHeader title="Connections" />

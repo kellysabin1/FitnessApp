@@ -529,7 +529,7 @@ to reach goals → **REP-30**. Other ideas, not prioritised: Candidate ideas: tu
 startable workout or a challenge plan in one tap; coach adjusts weights/reps set-by-set during a workout;
 proactive weekly check-in notification; uses goals from REP-16; remembers preferences between chats.
 
-### REP-29 · Coach remembers your preferences
+### REP-29 · Coach remembers your preferences — ✅ Done (stored as `profile.coachMemory` inside `user_data.profile`, so it's owner-only, synced, exported and deleted with the account without a schema change; Coach tab → Memory, You → What your coach remembers)
 
 **Type:** Feature · **Priority:** Next (owner, 2026-12-02) · **Size:** M · **Depends on:** REP-27, REP-6 (privacy wording)
 

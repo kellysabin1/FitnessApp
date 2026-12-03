@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import type { CoachMemory } from './coachMemory';
 import type { ExerciseCategory, ExerciseDef, ExerciseKind } from './exercises';
 import type { PlannedExercise, Split, Target } from './training';
 import type { Units } from './units';
@@ -46,6 +47,8 @@ export interface Profile {
   stepGoal: number;
   equipment: string; // free text: "full gym", "home dumbbells + reformer"…
   notes: string; // injuries, preferences
+  /** Things the coach remembers (REP-29) — saved only when the person taps Save. */
+  coachMemory?: CoachMemory[];
 }
 
 export interface SetEntry {
@@ -128,6 +131,8 @@ export interface CoachMessage {
   role: 'user' | 'assistant';
   text: string;
   at: string;
+  /** Things the coach offered to remember after this reply; removed once saved or dismissed. */
+  remember?: string[];
 }
 
 export interface CoachPlan {
@@ -215,6 +220,8 @@ interface State {
   deleteBody: (id: string) => void;
   upsertHealth: (days: HealthDay[]) => void;
   addCoachMessage: (m: Omit<CoachMessage, 'id' | 'at'>) => void;
+  /** Drop a "remember this?" suggestion from a coach message (after Save or Not now). */
+  dismissSuggestion: (messageId: string, text: string) => void;
   addCustomExercise: (e: ExerciseDef) => void;
   saveSplit: (s: Split) => void;
   deleteSplit: (id: string) => void;
@@ -361,6 +368,10 @@ export const useStore = create<State>()(
         set({ health: next });
       },
       addCoachMessage: (m) => set({ coach: [...get().coach, { ...m, id: uid(), at: new Date().toISOString() }] }),
+      dismissSuggestion: (messageId, text) =>
+        set({
+          coach: get().coach.map((m) => (m.id === messageId ? { ...m, remember: (m.remember ?? []).filter((r) => r !== text) } : m)),
+        }),
       clearCoach: () => set({ coach: [] }),
       addCustomExercise: (e) => {
         const rest = (get().customExercises ?? []).filter((x) => x.name.toLowerCase() !== e.name.toLowerCase());

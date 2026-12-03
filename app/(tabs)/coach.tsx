@@ -5,6 +5,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Body, Button, Card, Display, Eyebrow, H2, Icon, Italic, Row, tap } from '@/src/components/ui';
 import { askCoach, generatePlan } from '@/src/coach';
+import { rememberThis } from '@/src/coachMemoryStore';
 import { hasConsent } from '@/src/consent';
 import { CoachConsentBody } from '@/src/components/CoachGate';
 import { Dictate } from '@/src/components/VoiceButton';
@@ -56,8 +57,8 @@ export default function Coach() {
     setSending(true);
     setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
     try {
-      const reply = await askCoach(m);
-      useStore.getState().addCoachMessage({ role: 'assistant', text: reply });
+      const { reply, remember } = await askCoach(m);
+      useStore.getState().addCoachMessage({ role: 'assistant', text: reply, remember: remember.length ? remember : undefined });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -217,11 +218,18 @@ export default function Coach() {
           {/* Chat */}
           <Row style={{ justifyContent: 'space-between', marginTop: space(8), marginBottom: space(3) }}>
             <H2>Ask anything</H2>
-            {s.coach.length ? (
-              <Pressable onPress={s.clearCoach} hitSlop={10}>
-                <Text style={[styles.small, { color: colors.latte }]}>Clear</Text>
+            <Row gap={4}>
+              <Pressable onPress={() => router.push('/coach-memory')} hitSlop={10} accessibilityRole="link">
+                <Text style={[styles.small, { color: colors.latte }]}>
+                  Memory{s.profile.coachMemory?.length ? ` (${s.profile.coachMemory.length})` : ''}
+                </Text>
               </Pressable>
-            ) : null}
+              {s.coach.length ? (
+                <Pressable onPress={s.clearCoach} hitSlop={10}>
+                  <Text style={[styles.small, { color: colors.latte }]}>Clear</Text>
+                </Pressable>
+              ) : null}
+            </Row>
           </Row>
 
           {s.coach.length === 0 ? (
@@ -243,8 +251,31 @@ export default function Coach() {
           ) : (
             <View style={{ gap: space(3) }}>
               {s.coach.map((m) => (
-                <View key={m.id} style={[styles.bubble, m.role === 'user' ? styles.user : styles.assistant]}>
-                  <Text style={[styles.bubbleText, m.role === 'user' && { color: colors.cream }]}>{m.text}</Text>
+                <View key={m.id} style={{ gap: space(2) }}>
+                  <View style={[styles.bubble, m.role === 'user' ? styles.user : styles.assistant]}>
+                    <Text style={[styles.bubbleText, m.role === 'user' && { color: colors.cream }]}>{m.text}</Text>
+                  </View>
+                  {m.remember?.map((r) => (
+                    <View key={r} style={styles.remember}>
+                      <Row gap={2}>
+                        <Icon name="bookmark-outline" size={14} color={colors.latte} />
+                        <Text style={[styles.small, { color: colors.latte }]}>Remember this?</Text>
+                      </Row>
+                      <Text style={styles.rememberText}>{r}</Text>
+                      <Row gap={2}>
+                        <Button
+                          small
+                          title="Save"
+                          onPress={() => {
+                            const err = rememberThis(r);
+                            if (err) setError(err);
+                            useStore.getState().dismissSuggestion(m.id, r);
+                          }}
+                        />
+                        <Button small variant="ghost" title="Not now" onPress={() => useStore.getState().dismissSuggestion(m.id, r)} />
+                      </Row>
+                    </View>
+                  ))}
                 </View>
               ))}
               {sending ? (
@@ -405,6 +436,17 @@ const styles = StyleSheet.create({
   bubble: { padding: space(4), borderRadius: radius.lg, maxWidth: '88%' },
   user: { alignSelf: 'flex-end', backgroundColor: colors.burgundy, borderBottomRightRadius: 6 },
   assistant: { alignSelf: 'flex-start', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderBottomLeftRadius: 6 },
+  remember: {
+    alignSelf: 'flex-start',
+    maxWidth: '88%',
+    gap: space(2),
+    padding: space(3),
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.line,
+  },
+  rememberText: { fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 20, color: colors.cream },
   bubbleText: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: colors.text },
   composer: {
     flexDirection: 'row',
