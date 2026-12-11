@@ -19,13 +19,17 @@ export interface SplitWorkout {
   exercises: PlannedExercise[];
 }
 
-export type SplitSource = 'custom' | 'ai' | 'template' | 'coach';
+export type SplitSource = 'custom' | 'ai' | 'template' | 'coach' | 'shared';
 
 export interface Split {
   id: string;
   name: string;
   notes?: string;
   source: SplitSource;
+  /** 6-character code friends can use to copy this split (set while it's shared) */
+  shareCode?: string;
+  /** @username of the friend this split was copied from */
+  sharedBy?: string;
   workouts: SplitWorkout[];
   createdAt: string;
   updatedAt: string;

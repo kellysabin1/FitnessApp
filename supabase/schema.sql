@@ -837,3 +837,96 @@ alter table public.task_checks drop constraint if exists task_checks_task_index_
 do $$ begin
   alter table public.task_checks add constraint task_checks_task_index_max6 check (task_index between 0 and 5);
 exception when duplicate_object then null; end $$;
+
+-- ───────────────────────── v12: share a split with a code ─────────────────────────
+-- A split can be shared as a 6-character code. Only its name, workout titles/focus and each exercise's
+-- name + number of sets are stored — never weights, reps, rep targets or notes (rebuilt in SQL below, so the
+-- app can't send more). Nobody can list shared splits; you can only look one up by its code.
+create table if not exists public.shared_splits (
+  code text primary key check (code ~ '^[A-HJ-NP-Z2-9]{6}$'),
+  owner uuid not null references public.profiles (id) on delete cascade,
+  split_id text not null check (char_length(split_id) <= 64),
+  split jsonb not null check (octet_length(split::text) <= 50000),
+  copies integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (owner, split_id)
+);
+alter table public.shared_splits enable row level security;
+drop policy if exists "owner sees own shared splits" on public.shared_splits;
+create policy "owner sees own shared splits" on public.shared_splits for select to authenticated using (owner = auth.uid());
+drop policy if exists "owner stops sharing" on public.shared_splits;
+create policy "owner stops sharing" on public.shared_splits for delete to authenticated using (owner = auth.uid());
+revoke insert, update on public.shared_splits from anon, authenticated;
+
+-- Keep only the shareable parts of a split.
+create or replace function public.clean_shared_split(p jsonb)
+returns jsonb language sql immutable set search_path = pg_catalog as $$
+  select jsonb_build_object(
+    'name', left(coalesce(p ->> 'name', 'Shared split'), 80),
+    'workouts', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'title', left(coalesce(w ->> 'title', 'Workout'), 80),
+        'focus', nullif(left(coalesce(w ->> 'focus', ''), 120), ''),
+        'exercises', coalesce((
+          select jsonb_agg(jsonb_build_object(
+            'name', left(e ->> 'name', 80),
+            'sets', case when jsonb_typeof(e -> 'sets') = 'number' then least(greatest((e ->> 'sets')::numeric::int, 1), 20) end
+          ) order by eo)
+          from jsonb_array_elements(case when jsonb_typeof(w -> 'exercises') = 'array' then w -> 'exercises' else '[]'::jsonb end)
+               with ordinality as x(e, eo)
+          where coalesce(e ->> 'name', '') <> ''
+        ), '[]'::jsonb)
+      ) order by wo)
+      from jsonb_array_elements(case when jsonb_typeof(p -> 'workouts') = 'array' then p -> 'workouts' else '[]'::jsonb end)
+           with ordinality as y(w, wo)
+    ), '[]'::jsonb)
+  )
+$$;
+
+-- Share (or update the shared copy of) one of my splits; returns its code (same code on every update).
+create or replace function public.share_split(p_split_id text, p_split jsonb)
+returns text language plpgsql security definer set search_path = public, pg_catalog as $$
+declare
+  me uuid := auth.uid();
+  c text;
+  alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  tries int := 0;
+begin
+  if me is null then raise exception 'Sign in first'; end if;
+  if p_split_id is null or char_length(p_split_id) > 64 then raise exception 'Bad split'; end if;
+  if (select count(*) from shared_splits where owner = me) >= 50 and not exists (select 1 from shared_splits where owner = me and split_id = p_split_id) then
+    raise exception 'You can share up to 50 splits';
+  end if;
+  select code into c from shared_splits where owner = me and split_id = p_split_id;
+  if c is not null then
+    update shared_splits set split = clean_shared_split(p_split), updated_at = now() where code = c;
+    return c;
+  end if;
+  loop
+    c := '';
+    for i in 1..6 loop c := c || substr(alphabet, 1 + floor(random() * 32)::int, 1); end loop;
+    begin
+      insert into shared_splits (code, owner, split_id, split) values (c, me, p_split_id, clean_shared_split(p_split));
+      return c;
+    exception when unique_violation then
+      tries := tries + 1;
+      if tries > 20 then raise; end if;
+    end;
+  end loop;
+end $$;
+revoke all on function public.share_split(text, jsonb) from public, anon;
+grant execute on function public.share_split(text, jsonb) to authenticated;
+
+-- Look up a shared split by code (for copying). Counts copies; never reveals who shared it beyond @username.
+create or replace function public.get_shared_split(p_code text)
+returns table (split jsonb, shared_by text)
+language plpgsql security definer set search_path = public, pg_catalog as $$
+declare k text := upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+begin
+  if auth.uid() is null then raise exception 'Sign in first'; end if;
+  update shared_splits set copies = copies + 1 where code = k and owner <> auth.uid();
+  return query select s.split, p.username::text from shared_splits s join profiles p on p.id = s.owner where s.code = k;
+end $$;
+revoke all on function public.get_shared_split(text) from public, anon;
+grant execute on function public.get_shared_split(text) to authenticated;
