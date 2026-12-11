@@ -200,7 +200,8 @@ export function Button({
 }: {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  /** accent = raspberry (burgundy #633A38) pill for the main action on workout screens */
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'accent';
   icon?: IconName;
   loading?: boolean;
   disabled?: boolean;
@@ -215,9 +216,11 @@ export function Button({
         : colors.bg
       : variant === 'danger'
         ? colors.danger
-        : onBone
-          ? colors.onBone
-          : colors.text;
+        : variant === 'accent'
+          ? colors.cream
+          : onBone
+            ? colors.onBone
+            : colors.text;
   const content = (
     <Row gap={2} style={{ justifyContent: 'center' }}>
       {loading ? <ActivityIndicator color={fg} /> : icon ? <Icon name={icon} size={small ? 16 : 18} color={fg} /> : null}
@@ -253,6 +256,7 @@ export function Button({
                 : { backgroundColor: colors.cardSoft, borderWidth: 1, borderColor: colors.line }),
             variant === 'ghost' && { backgroundColor: 'transparent' },
             variant === 'danger' && { borderWidth: 1, borderColor: 'rgba(196,106,94,0.4)' },
+            variant === 'accent' && { backgroundColor: colors.burgundy },
           ]}
         >
           {content}

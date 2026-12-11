@@ -1,14 +1,18 @@
 import { type NativeStackNavigationProp, router, Stack, useLocalSearchParams, useNavigation } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Body, Button, Card, Eyebrow, Icon, Row, Screen, tap } from '@/src/components/ui';
+import { Rest, RestTimer } from '@/src/components/RestTimer';
+import { gainVsLast, mmss, plateMath, REST_CHOICES, restFor, usesBarbell } from '@/src/workoutMath';
+import { prEvents } from '@/src/analytics';
+import { socialEnabled } from '@/src/config';
 import { CATEGORY_LABEL } from '@/src/exercises';
 import { When, WhenPicker } from '@/src/components/WhenPicker';
 import { beats, isWorkingSet, nextSetKind, previousSession, setsDone, whenLabel, workoutDurationMin } from '@/src/stats';
 import { displayWeight, inputToKg, kgToInput, Units, weightLabel } from '@/src/units';
 import { afterWorkoutSaved } from '@/src/social/after';
-import { removeWorkoutPosts } from '@/src/social/api';
-import { SetEntry, uid, useStore, WorkoutExercise } from '@/src/store';
+import { myChallenges, removeWorkoutPosts } from '@/src/social/api';
+import { SetEntry, todayKey, uid, useStore, WorkoutExercise } from '@/src/store';
 import { colors, fonts, radius, space } from '@/src/theme';
 import { Dictate } from '@/src/components/VoiceButton';
 import { appendDictation } from '@/src/voice';
@@ -24,6 +28,11 @@ export default function WorkoutScreen() {
   const deleteWorkout = useStore((s) => s.deleteWorkout);
   const [finishing, setFinishing] = useState(false);
   const [mood, setMood] = useState(4);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [rest, setRest] = useState<Rest | null>(null);
+  const restTimer = useStore((s) => s.restTimer) ?? { on: true, sec: 120 };
+  const setStore = useStore((s) => s.set);
+  const endRest = useCallback(() => setRest(null), []);
   const [editingWhen, setEditingWhen] = useState(false);
   const elapsed = useElapsed(w?.startedAt, w?.finishedAt);
 
@@ -89,8 +98,8 @@ export default function WorkoutScreen() {
       {isDone && logged
         ? 'Add at least one completed set to save — leaving without one discards this workout.'
         : isDone
-          ? 'A workout needs at least one completed set — tick one off, or delete it with the bin icon.'
-          : 'Tick off at least one set to finish — or delete this workout with the bin icon.'}
+          ? 'A workout needs at least one completed set — tick one off, or delete it from the ••• menu.'
+          : 'Tick off at least one set to finish — or delete this workout from the ••• menu.'}
     </Body>
   );
   const setEx = (exId: string, fn: (e: WorkoutExercise) => WorkoutExercise) =>
@@ -119,13 +128,58 @@ export default function WorkoutScreen() {
         options={{
           title: isDone ? 'Workout' : elapsed,
           headerRight: () => (
-            <Pressable onPress={confirmDelete} hitSlop={12} accessibilityRole="button" accessibilityLabel="Delete workout">
-              <Icon name="trash-outline" color={colors.textMuted} />
-            </Pressable>
+            <Row gap={3}>
+              {!isDone && !finishing ? (
+                <Pressable
+                  onPress={() => hasSet && setFinishing(true)}
+                  disabled={!hasSet}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Finish"
+                  style={[styles.headerFinish, !hasSet && { opacity: 0.45 }]}
+                >
+                  <Text style={styles.headerFinishText}>Finish</Text>
+                </Pressable>
+              ) : null}
+              <Pressable onPress={() => setMenuOpen((v) => !v)} hitSlop={12} accessibilityRole="button" accessibilityLabel="More options">
+                <Icon name="ellipsis-horizontal" color={colors.textMuted} />
+              </Pressable>
+            </Row>
           ),
         }}
       />
       <Screen padTop={false}>
+        {menuOpen ? (
+          <Card style={{ marginBottom: space(3), padding: space(2) }}>
+            <Pressable
+              onPress={() => {
+                setMenuOpen(false);
+                confirmDelete();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Delete workout"
+              style={styles.menuRow}
+            >
+              <Icon name="trash-outline" size={18} color={colors.danger} />
+              <Text style={[styles.menuText, { color: colors.danger }]}>Delete workout</Text>
+            </Pressable>
+          </Card>
+        ) : null}
+        {rest ? (
+          <View style={{ marginBottom: space(3) }}>
+            <RestTimer
+              rest={rest}
+              onChange={setRest}
+              onDone={endRest}
+              onTurnOff={() => {
+                setRest(null);
+                setStore({ restTimer: { ...restTimer, on: false } });
+                // exercise-level settings would keep it on, so clear them for this workout
+                update(w.id, (cur) => ({ ...cur, exercises: cur.exercises.map((e) => ({ ...e, restSec: undefined })) }));
+              }}
+            />
+          </View>
+        ) : null}
         {isDone ? (
           <Row style={{ justifyContent: 'space-between' }}>
             <Eyebrow>{`${whenLabel(w.startedAt)} · ${workoutDurationMin(w)} min`}</Eyebrow>
@@ -180,6 +234,18 @@ export default function WorkoutScreen() {
               units={units}
               previous={previousSession(allWorkouts, ex.name, w.id)}
               autoDone={isDone}
+              restSec={isDone ? undefined : restFor(ex, restTimer)}
+              onRestChange={(sec) => setEx(ex.id, (e) => ({ ...e, restSec: sec }))}
+              onSetDone={(i) => {
+                const sec = restFor(ex, restTimer);
+                if (isDone || !sec) return;
+                const nextSet = ex.sets.findIndex((x, j) => j > i && !x.done);
+                const nextEx = nextSet < 0 ? w.exercises.slice(idx + 1).find((e) => e.sets.some((x) => !x.done)) : undefined;
+                const target = nextSet >= 0 ? ex.sets[nextSet] : nextEx?.sets.find((x) => !x.done);
+                const what = target?.weightKg && target.reps ? ` · ${displayWeight(target.weightKg, units)} × ${target.reps}` : '';
+                const next = nextSet >= 0 ? `${ex.name} set ${nextSet + 1}${what}` : nextEx ? `${nextEx.name}${what}` : undefined;
+                setRest({ endsAt: Date.now() + sec * 1000, total: sec, exName: ex.name, next });
+              }}
               onChange={(fn) => setEx(ex.id, fn)}
               onRemove={() => update(w.id, (cur) => ({ ...cur, exercises: cur.exercises.filter((e) => e.id !== ex.id) }))}
             />
@@ -235,6 +301,7 @@ export default function WorkoutScreen() {
         {!isDone && !finishing && (
           <Button
             title="Finish workout"
+            variant="accent"
             icon="checkmark"
             style={{ marginTop: space(6) }}
             disabled={!hasSet}
@@ -244,37 +311,134 @@ export default function WorkoutScreen() {
         {!hasSet ? needSet : null}
 
         {finishing && hasSet && (
-          <Card style={{ marginTop: space(6), gap: space(4) }}>
-            <Text style={styles.cardTitle}>How did that feel?</Text>
-            <Row gap={2} style={{ justifyContent: 'space-between' }}>
-              {[1, 2, 3, 4, 5].map((m) => (
-                <Pressable
-                  key={m}
-                  onPress={() => {
-                    tap();
-                    setMood(m);
-                  }}
-                  style={[styles.mood, mood === m && { backgroundColor: colors.latte, borderColor: colors.latte }]}
-                >
-                  <Text style={{ fontFamily: fonts.bodyBold, color: mood === m ? colors.bg : colors.cream }}>{m}</Text>
-                </Pressable>
-              ))}
-            </Row>
-            <Body muted style={{ fontSize: 12, textAlign: 'center' }}>
-              1 = rough · 5 = unstoppable
-            </Body>
-            <Button
-              title="Save workout"
-              onPress={() => {
-                finishWorkout(w.id, mood);
-                afterWorkoutSaved(w.id, { announce: true });
-                router.back();
-              }}
-            />
-          </Card>
+          <FinishSummary
+            workoutId={w.id}
+            mood={mood}
+            setMood={setMood}
+            onSave={(share) => {
+              saved.current = true;
+              update(w.id, (cur) => ({ ...cur, shareWithFriends: share }));
+              finishWorkout(w.id, mood);
+              afterWorkoutSaved(w.id, { announce: true });
+              router.back();
+            }}
+          />
         )}
       </Screen>
     </>
+  );
+}
+
+const MOODS = ['Rough', 'Meh', 'Solid', 'Strong', 'Best'];
+
+/** End-of-workout summary: bone stats + new bests, a worded mood, opt-in sharing and which challenge it counts toward. */
+function FinishSummary({
+  workoutId,
+  mood,
+  setMood,
+  onSave,
+}: {
+  workoutId: string;
+  mood: number;
+  setMood: (m: number) => void;
+  onSave: (shareWithFriends: boolean) => void;
+}) {
+  const all = useStore((s) => s.workouts);
+  const units = useStore((s) => s.units);
+  const signedIn = useStore((s) => !!s.account?.username);
+  const [share, setShare] = useState(false);
+  const [challenge, setChallenge] = useState<string>();
+  useEffect(() => {
+    if (!signedIn || !socialEnabled()) return;
+    const day = todayKey();
+    myChallenges()
+      .then((cs) => setChallenge(cs.find((c) => c.starts_on <= day && day <= c.ends_on)?.name))
+      .catch(() => {});
+  }, [signedIn]);
+
+  const w = all.find((x) => x.id === workoutId);
+  if (!w) return null;
+  const done = { ...w, finishedAt: new Date().toISOString() };
+  const others = all.filter((x) => x.id !== w.id);
+  const before = prEvents(others);
+  const bests = prEvents([...others, done]).filter(
+    (e) =>
+      w.exercises.some((x) => x.name === e.name) && !before.some((b) => b.name === e.name && b.date === e.date && b.e1rmKg === e.e1rmKg),
+  );
+  const sets = setsDone(w);
+  const volumeKg = w.exercises.reduce(
+    (t, e) => t + e.sets.reduce((u, x) => (x.done && !x.warmup && x.weightKg && x.reps ? u + x.weightKg * x.reps : u), 0),
+    0,
+  );
+  const minutes = Math.max(1, Math.round((Date.now() - +new Date(w.startedAt)) / 60000));
+  const stats: [string, string][] = [
+    [`${minutes}`, 'min'],
+    [`${sets}`, sets === 1 ? 'set' : 'sets'],
+    ...(volumeKg
+      ? ([[Number(displayWeight(volumeKg, units, 0)).toLocaleString(), `${weightLabel(units)} lifted`]] as [string, string][])
+      : []),
+  ];
+
+  return (
+    <View style={{ marginTop: space(6), gap: space(3) }}>
+      <Card tone="bone" style={{ gap: space(3) }}>
+        <Text style={[styles.cardTitle, { color: colors.onBone }]}>Workout done</Text>
+        <Row style={{ justifyContent: 'space-between' }}>
+          {stats.map(([v, l]) => (
+            <View key={l}>
+              <Text style={styles.sumValue}>{v}</Text>
+              <Text style={styles.sumLabel}>{l}</Text>
+            </View>
+          ))}
+        </Row>
+        {bests.length ? (
+          <View style={{ gap: space(1.5) }}>
+            {bests.map((b) => (
+              <Row key={b.name} gap={2}>
+                <View style={styles.prBadge}>
+                  <Text style={styles.prBadgeText}>NEW BEST</Text>
+                </View>
+                <Text style={styles.prText}>{`${b.name} · ${displayWeight(b.weightKg, units)} × ${b.reps}`}</Text>
+              </Row>
+            ))}
+          </View>
+        ) : null}
+      </Card>
+      <Card style={{ gap: space(3) }}>
+        <Text style={styles.cardTitle}>How did that feel?</Text>
+        <Row gap={2} style={{ justifyContent: 'space-between' }}>
+          {MOODS.map((label, k) => {
+            const m = k + 1;
+            return (
+              <Pressable
+                key={m}
+                onPress={() => {
+                  tap();
+                  setMood(m);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: mood === m }}
+                style={[styles.mood, mood === m && { backgroundColor: colors.latte, borderColor: colors.latte }]}
+              >
+                <Text style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: mood === m ? colors.onBone : colors.cream }}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </Row>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Text style={styles.shareText}>Share with friends</Text>
+          <Switch
+            value={share}
+            onValueChange={setShare}
+            trackColor={{ true: colors.burgundy, false: colors.cardSoft }}
+            thumbColor={colors.cream}
+            accessibilityLabel="Share with friends"
+          />
+        </Row>
+        {challenge ? <Body muted style={{ fontSize: 13 }}>{`Counts toward ${challenge}`}</Body> : null}
+        <Button title="Save workout" variant="accent" onPress={() => onSave(share)} />
+      </Card>
+    </View>
   );
 }
 
@@ -286,6 +450,9 @@ function ExerciseCard({
   units,
   previous,
   autoDone,
+  restSec,
+  onRestChange,
+  onSetDone,
   onChange,
   onRemove,
 }: {
@@ -300,12 +467,27 @@ function ExerciseCard({
   previous?: { date: string; sets: SetEntry[] };
   /** Past workouts: typing a value marks the set done automatically. */
   autoDone?: boolean;
+  /** rest after each set (0 = off); undefined hides the chip (finished workouts) */
+  restSec?: number;
+  onRestChange: (sec: number) => void;
+  onSetDone: (setIndex: number) => void;
   onChange: (fn: (e: WorkoutExercise) => WorkoutExercise) => void;
   onRemove: () => void;
 }) {
   const cols = columnsFor(ex.kind, units, ex.category === 'cardio');
   const setSet = (i: number, patch: Partial<SetEntry>) =>
     onChange((e) => ({ ...e, sets: e.sets.map((s, j) => (j === i ? { ...s, ...patch } : s)) }));
+  const [restOpen, setRestOpen] = useState(false);
+  const showLast = !!previous && (ex.kind === 'weighted' || ex.kind === 'bodyweight');
+  const lastFor = (k: number) => {
+    const p = previous?.sets[k - 1];
+    if (!p) return '—';
+    return ex.kind === 'weighted' && p.weightKg ? `${displayWeight(p.weightKg, units)}×${p.reps ?? '?'}` : `${p.reps ?? '?'}`;
+  };
+  const gain = gainVsLast(ex, previous?.sets, units);
+  // plate math for the set you're on (first one not ticked off, else the last)
+  const current = ex.sets.find((x) => !x.done && !x.warmup) ?? ex.sets[ex.sets.length - 1];
+  const plates = ex.kind === 'weighted' && usesBarbell(ex.name) ? plateMath(current?.weightKg, units) : undefined;
 
   return (
     <Card style={[{ padding: space(4) }, superset ? { borderLeftWidth: 3, borderLeftColor: colors.latte } : null]}>
@@ -314,15 +496,15 @@ function ExerciseCard({
           {superset ? <Text style={styles.superset}>{`Superset ${superset}`}</Text> : null}
           <Text style={styles.cardTitle}>{ex.name}</Text>
           <Text style={styles.meta}>{CATEGORY_LABEL[ex.category]}</Text>
-          {previous && (ex.kind === 'weighted' || ex.kind === 'bodyweight') ? (
-            <Text style={styles.last} numberOfLines={2}>
-              Last time · {new Date(previous.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ·{' '}
-              {previous.sets
-                .map((p) =>
-                  ex.kind === 'weighted' && p.weightKg ? `${displayWeight(p.weightKg, units)}×${p.reps ?? '?'}` : `${p.reps ?? '?'} reps`,
-                )
-                .join('  ')}
+          {showLast ? (
+            <Text style={styles.last} numberOfLines={1}>
+              Last time · {new Date(previous!.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
             </Text>
+          ) : null}
+          {gain ? (
+            <View style={styles.gain}>
+              <Text style={styles.gainText}>{`▲ +${gain} ${weightLabel(units)} vs last time`}</Text>
+            </View>
           ) : null}
         </View>
         <Pressable onPress={onRemove} hitSlop={10} accessibilityRole="button" accessibilityLabel="Remove exercise">
@@ -332,6 +514,7 @@ function ExerciseCard({
 
       <Row gap={2} style={{ marginTop: space(3), paddingHorizontal: space(1) }}>
         <Text style={[styles.colHead, { width: 28 }]}>SET</Text>
+        {showLast ? <Text style={[styles.colHead, { width: 56 }]}>LAST</Text> : null}
         {cols.map((c) => (
           <Text key={c.key} style={[styles.colHead, { flex: 1 }]}>
             {c.label}
@@ -344,7 +527,7 @@ function ExerciseCard({
         <Row
           key={i}
           gap={2}
-          style={[styles.setRow, set.done && { backgroundColor: set.warmup ? 'rgba(169,155,136,0.12)' : 'rgba(95,99,64,0.28)' }]}
+          style={[styles.setRow, set.done && { backgroundColor: set.warmup ? 'rgba(169,155,136,0.12)' : 'rgba(232,224,210,0.13)' }]}
         >
           <Pressable
             onPress={() => {
@@ -374,6 +557,11 @@ function ExerciseCard({
               );
             })()}
           </Pressable>
+          {showLast ? (
+            <Text style={styles.lastCell} numberOfLines={1}>
+              {set.warmup ? '—' : lastFor(ex.sets.slice(0, i + 1).filter(isWorkingSet).length)}
+            </Text>
+          ) : null}
           {cols.map((c) => (
             <NumInput
               key={c.key}
@@ -386,6 +574,7 @@ function ExerciseCard({
             onPress={() => {
               tap();
               setSet(i, { done: !set.done });
+              if (!set.done && !autoDone) onSetDone(i);
             }}
             accessibilityLabel={set.done ? 'Set done. Tap to undo' : 'Mark set done'}
             style={[styles.check, set.done && { backgroundColor: colors.latte, borderColor: colors.latte }]}
@@ -394,6 +583,8 @@ function ExerciseCard({
           </Pressable>
         </Row>
       ))}
+
+      {plates ? <Text style={styles.plates}>{plates}</Text> : null}
 
       <Row style={{ justifyContent: 'space-between', marginTop: space(2) }}>
         <Pressable
@@ -414,6 +605,36 @@ function ExerciseCard({
           </Pressable>
         ) : null}
       </Row>
+      {restSec != null && ex.kind !== 'timed' && ex.kind !== 'distance' ? (
+        <View style={{ marginTop: space(1) }}>
+          <Pressable
+            onPress={() => setRestOpen((v) => !v)}
+            accessibilityRole="button"
+            accessibilityLabel={restSec ? `Rest ${mmss(restSec)}, on. Change` : 'Rest timer off. Change'}
+            style={styles.restChip}
+          >
+            <Text style={styles.restChipText}>{restSec ? `⏱ Rest ${mmss(restSec)} · On` : '⏱ Rest · Off'}</Text>
+          </Pressable>
+          {restOpen ? (
+            <Row gap={2} style={{ marginTop: space(2), flexWrap: 'wrap' }}>
+              {REST_CHOICES.map((sec) => (
+                <Pressable
+                  key={sec}
+                  onPress={() => {
+                    tap();
+                    onRestChange(sec);
+                    setRestOpen(false);
+                  }}
+                  accessibilityState={{ selected: sec === restSec }}
+                  style={[styles.restOpt, sec === restSec && { backgroundColor: colors.latte, borderColor: colors.latte }]}
+                >
+                  <Text style={[styles.restOptText, sec === restSec && { color: colors.onBone }]}>{sec ? mmss(sec) : 'Off'}</Text>
+                </Pressable>
+              ))}
+            </Row>
+          ) : null}
+        </View>
+      ) : null}
       {onToggleSuperset ? (
         <Pressable onPress={onToggleSuperset} style={[styles.smallBtn, { alignSelf: 'flex-start' }]} hitSlop={6}>
           <Text style={[styles.smallBtnText, { color: linkedToNext ? colors.textMuted : colors.latte }]}>
@@ -547,6 +768,39 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   link: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.latte },
+  headerFinish: { backgroundColor: colors.burgundy, borderRadius: radius.pill, paddingHorizontal: space(4), paddingVertical: space(1.5) },
+  headerFinishText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.cream },
+  menuRow: { flexDirection: 'row', alignItems: 'center', gap: space(2), padding: space(2) },
+  menuText: { fontFamily: fonts.bodyMedium, fontSize: 15 },
+  lastCell: { width: 56, textAlign: 'center', fontFamily: fonts.body, fontSize: 13, color: colors.textFaint },
+  gain: {
+    alignSelf: 'flex-start',
+    marginTop: space(1.5),
+    backgroundColor: colors.burgundy,
+    borderRadius: radius.pill,
+    paddingHorizontal: space(2.5),
+    paddingVertical: 3,
+  },
+  gainText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.cream, letterSpacing: 0.3 },
+  plates: { fontFamily: fonts.body, fontSize: 12, color: colors.textMuted, marginTop: space(2), paddingHorizontal: space(1) },
+  restChip: {
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.cardSoft,
+    borderRadius: radius.pill,
+    paddingHorizontal: space(3),
+    paddingVertical: space(1.5),
+  },
+  restChipText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.textMuted },
+  restOpt: {
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.pill,
+    paddingHorizontal: space(3),
+    paddingVertical: space(1.5),
+  },
+  restOptText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.cream },
   smallBtn: { paddingVertical: space(2), paddingHorizontal: space(1) },
   smallBtnText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.latte },
   notes: {
@@ -563,10 +817,16 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     outlineStyle: 'none' as never,
   },
+  sumValue: { fontFamily: fonts.display, fontSize: 28, color: colors.onBone },
+  sumLabel: { fontFamily: fonts.body, fontSize: 12, color: colors.onBoneMuted },
+  prBadge: { backgroundColor: colors.burgundy, borderRadius: radius.pill, paddingHorizontal: space(2), paddingVertical: 2 },
+  prBadgeText: { fontFamily: fonts.bodyBold, fontSize: 10, letterSpacing: 1, color: colors.cream },
+  prText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.onBone },
+  shareText: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.cream },
   mood: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    flex: 1,
+    height: 44,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',

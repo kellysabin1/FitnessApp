@@ -22,7 +22,8 @@ const hipThrusts = (title = 'Glutes & hamstrings', n = 3) => ({
 test('repeating a workout shows last time and marks sets that beat it', async ({ page, seed }) => {
   await seed({ workouts: [hipThrusts()] }, '/train');
   await page.getByText('Glutes & hamstrings').first().click();
-  await expect(page.getByText(/^Last time/).first()).toContainText('135×8');
+  await expect(page.getByText(/^Last time/).first()).toBeVisible();
+  await expect(page.getByText('135×8', { exact: true }).first()).toBeVisible(); // LAST column
   const inputs = page.locator('input[inputmode="decimal"]');
   await inputs.nth(0).fill('145'); // set 1: 145×8 beats 135×8
   await inputs.nth(3).fill('7'); // set 2: 135×7 doesn't
@@ -30,6 +31,22 @@ test('repeating a workout shows last time and marks sets that beat it', async ({
   await page.getByLabel('Mark set done').nth(0).click();
   await expect(page.getByText('1↑', { exact: true })).toHaveCount(1);
   await expect(page.getByText('2↑', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('▲ +10 lb vs last time')).toBeVisible();
+  await expect(page.getByText('45 lb bar + 45 lb plate each side')).toBeVisible(); // set 2 is next: 135 lb
+});
+
+test('ticking a set starts the optional rest timer; it can be turned off', async ({ page, seed, store }) => {
+  await seed({ workouts: [hipThrusts()] }, '/train');
+  await page.getByText('Glutes & hamstrings').first().click();
+  await expect(page.getByText('⏱ Rest 2:00 · On').first()).toBeVisible();
+  await page.getByLabel('Mark set done').nth(0).click();
+  await expect(page.getByText('Next: Hip Thrust set 2', { exact: false })).toBeVisible();
+  await page.getByLabel('Skip rest').click();
+  await expect(page.getByLabel('Skip rest')).toHaveCount(0);
+  await page.getByLabel('Mark set done').nth(0).click();
+  await page.getByText('Turn off').click();
+  await expect.poll(async () => (await store()).restTimer.on).toBe(false);
+  await expect(page.getByText('⏱ Rest · Off').first()).toBeVisible();
 });
 
 test('logging a past workout saves it at the chosen time and sorts it into history', async ({ page, seed, store }) => {
@@ -71,7 +88,7 @@ test('exercise picker finds single-leg moves and saves custom exercises', async 
 
 test('a workout needs a completed set before it can be finished', async ({ page, seed, store }) => {
   await seed({}, '/train');
-  await page.getByText('Start empty workout').click();
+  await page.getByLabel('Start empty workout').click();
   await expect(page.getByText('Tick off at least one set to finish', { exact: false })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Finish workout' })).toBeDisabled();
   await page.getByText('Add exercise').click();
@@ -81,8 +98,13 @@ test('a workout needs a completed set before it can be finished', async ({ page,
   await page.getByLabel('Mark set done').filter({ visible: true }).first().click();
   await expect(page.getByText('Tick off at least one set to finish', { exact: false })).toHaveCount(0);
   await page.getByRole('button', { name: 'Finish workout' }).click();
+  await expect(page.getByText('Workout done')).toBeVisible();
+  await page.getByText('Strong', { exact: true }).click();
   await page.getByText('Save workout').click();
   await expect.poll(async () => (await store()).workouts[0]?.finishedAt).toBeTruthy();
+  const saved = (await store()).workouts[0];
+  expect(saved.mood).toBe(4);
+  expect(saved.shareWithFriends).toBe(false);
 });
 
 test('leaving a past workout without any sets discards it', async ({ page, seed, store }) => {
@@ -98,7 +120,7 @@ test('leaving a past workout without any sets discards it', async ({ page, seed,
 test('only one workout in progress: starting another drops an empty one', async ({ page, seed, store }) => {
   const empty = { id: 'e0', title: 'Abandoned', startedAt: new Date().toISOString(), exercises: [] };
   await seed({ workouts: [empty] }, '/train');
-  await page.getByText('Start empty workout').click();
+  await page.getByLabel('Start empty workout').click();
   await expect(page.getByText('Tick off at least one set to finish', { exact: false })).toBeVisible();
   const ws = (await store()).workouts;
   expect(ws).toHaveLength(1);

@@ -75,6 +75,8 @@ export interface WorkoutExercise {
   note?: string;
   /** exercises sharing an id are done as a superset (back to back) */
   supersetId?: string;
+  /** rest between sets in seconds for this exercise (0 = off); unset follows the global setting */
+  restSec?: number;
 }
 
 export interface Workout {
@@ -85,6 +87,8 @@ export interface Workout {
   exercises: WorkoutExercise[];
   notes?: string;
   mood?: number; // 1–5 how it felt
+  /** shown to friends (opt-in per workout, off by default; body stats are never shared) */
+  shareWithFriends?: boolean;
   /** true when entered after the fact rather than live */
   logged?: boolean;
   /** title of the challenge-plan workout this completes, if started from a plan */
@@ -202,6 +206,8 @@ interface State {
   userDataUpdatedAt?: string;
   /** Has this person seen (or skipped) the "How rep. works" walkthrough? */
   tutorialSeen?: boolean;
+  /** Rest timer between sets: on by default, per-exercise chips can override it. */
+  restTimer: { on: boolean; sec: number };
   /** Result of the last coach connection check. */
   coachStatus?: 'ok' | 'unauthorized' | 'unreachable' | 'no_access';
 
@@ -264,6 +270,7 @@ const initial = {
   appleHealthEnabled: false,
   oura: undefined,
   coachStatus: undefined,
+  restTimer: { on: true, sec: 120 },
   account: undefined,
   customExercises: [] as ExerciseDef[],
   splits: [] as Split[],

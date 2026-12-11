@@ -1,12 +1,15 @@
 import { router } from 'expo-router';
-import { Text, View } from 'react-native';
-import { Body, Button, Card, Display, Empty, Eyebrow, H2, Icon, Italic, Row, Screen, SectionHeader } from '@/src/components/ui';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Body, Button, Card, tap, Display, Empty, Eyebrow, H2, Icon, Italic, Row, Screen, SectionHeader } from '@/src/components/ui';
 import { finished, personalRecords, relativeDay, whenLabel, setsDone, workoutDurationMin, workoutVolumeKg } from '@/src/stats';
 import { useStore, Workout } from '@/src/store';
 import { colors, fonts, space } from '@/src/theme';
 import { addExercisesByName } from '@/src/workoutActions';
 import { TEMPLATES } from '@/src/templates';
-import { byGoals } from '@/src/splits';
+import { pickStarters } from '@/src/starters';
+import { socialEnabled } from '@/src/config';
+import { TodayTasks } from '@/src/social/TodayTasks';
 import { UpNextCard } from '@/src/components/UpNext';
 import { displayWeight, weightLabel } from '@/src/units';
 import { VoiceLog } from '@/src/components/VoiceLog';
@@ -17,6 +20,8 @@ export default function Train() {
   const done = finished(s.workouts);
   const prs = personalRecords(s.workouts).slice(0, 6);
   const wl = weightLabel(s.units);
+  const starters = pickStarters(TEMPLATES, s.profile, s.workouts);
+  const [showAll, setShowAll] = useState(false);
 
   const startFromTemplate = (t: (typeof TEMPLATES)[number]) => {
     const id = s.startWorkout(t.title);
@@ -38,19 +43,29 @@ export default function Train() {
         <VoiceLog />
       </View>
 
-      <Button
-        title="Start empty workout"
-        icon="add"
-        style={{ marginTop: space(6) }}
-        onPress={() => router.push(`/workout/${s.startWorkout()}`)}
-      />
+      <Text style={styles.eyebrowSmall}>Create</Text>
+      <Row gap={2} style={{ marginTop: space(3), alignItems: 'stretch' }}>
+        <CreateTile
+          title="Workout"
+          sub="one session"
+          label="Start empty workout"
+          onPress={() => router.push(`/workout/${s.startWorkout()}`)}
+        />
+        <CreateTile title="Split" sub="a weekly plan" label="New split" onPress={() => router.push('/split-new')} />
+        {socialEnabled() ? (
+          <CreateTile title="Challenge" sub="solo or friends" label="New challenge" onPress={() => router.push('/challenge-new')} />
+        ) : null}
+      </Row>
       <Button
         title="Log a past workout"
         icon="time-outline"
-        variant="secondary"
-        style={{ marginTop: space(3) }}
+        variant="ghost"
+        small
+        style={{ marginTop: space(2) }}
         onPress={() => router.push('/log-past')}
       />
+
+      <TodayTasks />
 
       <SectionHeader title="Your splits" action="+ New split" onAction={() => router.push('/split-new')} />
       {s.splits.length === 0 ? (
@@ -93,24 +108,28 @@ export default function Train() {
         </View>
       )}
 
-      <SectionHeader title="Quick start" />
+      <SectionHeader title="Picked for you" action="Edit" onAction={() => router.push('/you')} />
       <View style={{ gap: space(3) }}>
-        {byGoals(TEMPLATES, s.profile.goals).map((t) => {
-          const rec = (t.goals ?? []).some((g) => s.profile.goals.includes(g));
-          return (
-            <Card key={t.title} onPress={() => startFromTemplate(t)}>
-              {rec ? (
-                <Eyebrow color={colors.latte} style={{ marginBottom: space(1) }}>
-                  Recommended for your goals
-                </Eyebrow>
-              ) : null}
-              <H2 style={{ fontSize: 21 }}>{t.title}</H2>
-              <Body muted numberOfLines={1} style={{ fontSize: 13 }}>
-                {t.exercises.join(' · ')}
-              </Body>
-            </Card>
-          );
-        })}
+        {(showAll ? starters : starters.slice(0, 3)).map(({ template: t, reason, minutes }) => (
+          <Card key={t.title} onPress={() => startFromTemplate(t)} accessibilityLabel={`Start ${t.title}`}>
+            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <H2 style={{ fontSize: 21, flex: 1 }}>{t.title}</H2>
+              <Text style={styles.minutes}>{minutes} min</Text>
+            </Row>
+            <Text style={styles.reason}>{reason}</Text>
+            <Body muted numberOfLines={1} style={{ fontSize: 13, marginTop: space(1) }}>
+              {t.exercises.join(' · ')}
+            </Body>
+          </Card>
+        ))}
+        {starters.length > 3 ? (
+          <Button
+            title={showAll ? 'Show fewer' : `See all ${starters.length}`}
+            variant="ghost"
+            small
+            onPress={() => setShowAll((v) => !v)}
+          />
+        ) : null}
       </View>
 
       {prs.length ? (
@@ -178,3 +197,44 @@ function HistoryCard({ w }: { w: Workout }) {
     </Card>
   );
 }
+
+function CreateTile({ title, sub, label, onPress }: { title: string; sub: string; label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      style={({ pressed }) => [styles.tile, pressed && { opacity: 0.85 }]}
+    >
+      <Text style={{ fontFamily: fonts.body, fontSize: 20, color: colors.cream, lineHeight: 22 }}>+</Text>
+      <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.cream, marginTop: space(1) }}>{title}</Text>
+      <Text style={{ fontFamily: fonts.body, fontSize: 11.5, color: colors.textFaint, marginTop: 2 }}>{sub}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  eyebrowSmall: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 11,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    color: colors.textMuted,
+    marginTop: space(6),
+  },
+  tile: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: space(3),
+    paddingHorizontal: space(2),
+    borderRadius: 18,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  minutes: { fontFamily: fonts.body, fontSize: 12.5, color: colors.textMuted, marginTop: 6 },
+  reason: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.latte, marginTop: 2 },
+});

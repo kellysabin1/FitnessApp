@@ -1,4 +1,4 @@
-import { daysAgo, expect, lb, mockState, test } from './support/fixtures';
+import { daysAgo, expect, lb, mockState, PROFILE, test } from './support/fixtures';
 
 const logged = {
   id: 'old',
@@ -179,4 +179,17 @@ test('target plan: the coach button waits for the coach to be allowed', async ({
   await expect(page.getByText('Build my plan')).toHaveCount(0);
   await page.getByRole('button', { name: 'Allow the AI coach' }).click();
   await expect(page.getByText('Build my plan')).toBeVisible();
+});
+
+test('Train picks starters for your goals and equipment, with a reason and a length', async ({ page, seed }) => {
+  await seed({ profile: { ...PROFILE, sex: 'female', goals: ['grow_glutes'], equipment: 'Full gym' } }, '/train');
+  const first = page.getByRole('button', { name: /^Start (?!empty)/ }).first();
+  await expect(first).toHaveAccessibleName('Start Glutes & hamstrings');
+  await expect(page.getByText('Fits your build lower body goal').first()).toBeVisible();
+  await expect(page.getByText('40 min').first()).toBeVisible();
+
+  // no equipment at home: gym-only workouts drop down and mat work comes first
+  await seed({ profile: { ...PROFILE, goals: [], equipment: 'none, just a mat' } }, '/train');
+  await expect(page.getByRole('button', { name: /^Start (?!empty)/ }).first()).toHaveAccessibleName('Start Mat Pilates');
+  await expect(page.getByText('No equipment needed').first()).toBeVisible();
 });
