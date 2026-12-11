@@ -51,6 +51,8 @@ export function LineChart({
   height = 140,
   color = colors.sand,
   goal,
+  goalLabel,
+  pace,
   formatY,
 }: {
   data: { label: string; value: number }[];
@@ -58,11 +60,18 @@ export function LineChart({
   height?: number;
   color?: string;
   goal?: number;
+  /** small label over the right end of the goal line, e.g. "Target 135" */
+  goalLabel?: string;
+  /** dotted steady-pace line from the first point's date to the last (values at those dates) */
+  pace?: { from: number; to: number };
   formatY?: (n: number) => string;
 }) {
   if (data.length < 2) return null;
   const pad = 8;
-  const vals = data.map((d) => d.value).concat(goal != null ? [goal] : []);
+  const vals = data
+    .map((d) => d.value)
+    .concat(goal != null ? [goal] : [])
+    .concat(pace ? [pace.from, pace.to] : []);
   let min = Math.min(...vals);
   let max = Math.max(...vals);
   if (max - min < 1) {
@@ -97,17 +106,29 @@ export function LineChart({
         </Defs>
         {goal != null ? (
           <Path
-            d={`M ${pad} ${y(goal)} L ${width - pad} ${y(goal)}`}
+            d={`M ${pad} ${y(goal)} L ${width - pad - (goalLabel ? 84 : 0)} ${y(goal)}`}
             stroke={colors.latte}
             strokeDasharray="4 6"
             strokeWidth={1}
             opacity={0.7}
           />
         ) : null}
+        {pace ? (
+          <Path
+            d={`M ${pts[0][0]} ${y(pace.from)} L ${last[0]} ${y(pace.to)}`}
+            stroke={colors.textFaint}
+            strokeDasharray="1 5"
+            strokeWidth={2}
+            strokeLinecap="round"
+          />
+        ) : null}
         <Path d={area} fill="url(#fill)" />
         <Path d={line} stroke={color} strokeWidth={2.5} fill="none" strokeLinecap="round" />
         <Circle cx={last[0]} cy={last[1]} r={5} fill={colors.bg} stroke={color} strokeWidth={2.5} />
       </Svg>
+      {goal != null && goalLabel ? (
+        <Text style={[axis, { position: 'absolute', right: pad, top: Math.max(0, y(goal) - 8) }]}>{goalLabel}</Text>
+      ) : null}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
         <Text style={axis}>{data[0].label}</Text>
         {formatY ? <Text style={axis}>{`${formatY(min)} – ${formatY(max)}`}</Text> : null}

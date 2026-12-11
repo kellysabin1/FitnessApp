@@ -52,11 +52,11 @@ Tick items off as they ship. Phases are shipped as separate PRs.
 
 ## Phase 3 — Progress, targets, quick log
 
-- [ ] Progress: bone “Your goals” card with progress bars per goal/target; consistency lower;
+- [x] Progress: bone “Your goals” card with progress bars per goal/target; consistency lower;
       default view with “See all”.
-- [ ] Target page: bone “128 of 135 lb · On track” with raspberry bar and due date; trend with
+- [x] Target page: bone “128 of 135 lb · On track” with raspberry bar and due date; trend with
       target and pace lines; “This week, do this” + Add to next workout + Check in.
-- [ ] Quick log sheet: Weight / Steps / Measurements; big number with ±0.2; bone goal card with
+- [x] Quick log sheet: Weight / Steps / Measurements; big number with ±0.2; bone goal card with
       7-day average; date/time auto.
 
 ## Phase 4 — Friends, challenges, coach

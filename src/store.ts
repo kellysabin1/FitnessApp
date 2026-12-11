@@ -206,6 +206,8 @@ interface State {
   userDataUpdatedAt?: string;
   /** Has this person seen (or skipped) the "How rep. works" walkthrough? */
   tutorialSeen?: boolean;
+  /** Keep body weight off the Progress summary (for anyone who finds the scale discouraging). */
+  hideWeight?: boolean;
   /** Rest timer between sets: on by default, per-exercise chips can override it. */
   restTimer: { on: boolean; sec: number };
   /** Result of the last coach connection check. */

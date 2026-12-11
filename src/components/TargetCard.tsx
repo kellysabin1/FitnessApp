@@ -60,13 +60,14 @@ export function StatusPill({ t }: { t: Target }) {
             ? 'On track'
             : 'Behind pace';
   const good = t.status === 'done' || st.reached || st.onTrack;
+  const onBone = useOnBone();
   return (
     <View
       style={{
         paddingHorizontal: space(2.5),
         paddingVertical: 3,
         borderRadius: radius.pill,
-        backgroundColor: good && st.current != null ? 'rgba(107,105,71,0.35)' : 'rgba(99,58,56,0.45)',
+        backgroundColor: onBone ? colors.burgundy : good && st.current != null ? 'rgba(232,224,210,0.16)' : 'rgba(99,58,56,0.55)',
       }}
     >
       <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.cream }}>{label}</Text>

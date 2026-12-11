@@ -5,12 +5,11 @@ import { generateTargetPlan } from '@/src/coach';
 import { CoachGate } from '@/src/components/CoachGate';
 import { LineChart } from '@/src/components/charts';
 import { ProgressBar, StatusPill } from '@/src/components/TargetCard';
-import { Body, Button, Card, Divider, Eyebrow, Field, Icon, Row, Screen, SectionHeader, Stat } from '@/src/components/ui';
-import { startPlannedWorkout } from '@/src/splits';
+import { Body, Button, Card, Divider, Eyebrow, Field, Icon, Row, Screen, SectionHeader } from '@/src/components/ui';
+import { addPlannedExercises, startPlannedWorkout } from '@/src/splits';
 import { todayKey, uid, useStore } from '@/src/store';
 import { colors, fonts, space } from '@/src/theme';
 import {
-  describeTarget,
   fmtTargetValue,
   fmtTime,
   parseTargetInput,
@@ -18,6 +17,7 @@ import {
   targetSeries,
   targetStatus,
   targetUnit,
+  upNext,
 } from '@/src/training';
 
 const fmtDate = (d: string) => new Date(d + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -39,6 +39,8 @@ export default function TargetScreen() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [savedSplit, setSavedSplit] = useState(false);
+  const [checkinOpen, setCheckinOpen] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
 
   if (!t) {
     return (
@@ -56,11 +58,70 @@ export default function TargetScreen() {
     label: fmtDate(p.date),
     value: t.kind === 'run' ? p.value / 60 : +fmtTargetValue(t, p.value, units).replace(/,/g, ''),
   }));
+  const rate = t.kind === 'steps' || t.kind === 'workouts';
   const runChart = t.kind === 'run';
+  const toChart = (v: number) => (runChart ? v / 60 : +fmtTargetValue(t, v, units).replace(/,/g, ''));
+  const rawSeries = targetSeries(t, ctx);
+  const first = rawSeries[0];
+  const lastPt = rawSeries[rawSeries.length - 1];
+  const paceAt = (d: string) => {
+    const total = +new Date(t.endDate) - +new Date(t.startDate);
+    const f = total > 0 ? Math.min(1, Math.max(0, (+new Date(d) - +new Date(t.startDate)) / total)) : 1;
+    return t.startValue + (t.targetValue - t.startValue) * f;
+  };
+  const pace = !rate && first && lastPt ? { from: toChart(paceAt(first.date)), to: toChart(paceAt(lastPt.date)) } : undefined;
+  const diff = first && lastPt && !rate ? lastPt.value - first.value : 0;
+  const trendChange =
+    diff && t.kind !== 'run' && t.kind !== 'custom'
+      ? ` · ${diff > 0 ? '+' : '−'}${fmtTargetValue(t, Math.abs(diff), units)}${unit ? ` ${unit}` : ''}`
+      : '';
   const goalLine = runChart ? t.targetValue / 60 : +fmtTargetValue(t, t.targetValue, units).replace(/,/g, '');
   // check-ins are the main signal for runs/custom; for others they can fill gaps (e.g. a lift done elsewhere)
   const needsCheckins = t.kind === 'run' || t.kind === 'custom';
   const checkinVal = parseTargetInput(t, checkin, units);
+  const remaining = st.current != null && !rate ? Math.abs(t.targetValue - st.current) : undefined;
+  const toGo =
+    remaining != null && !st.reached && t.kind !== 'run' ? `${fmtTargetValue(t, remaining, units)}${unit ? ` ${unit}` : ''} to go` : '';
+  const showCheckin = needsCheckins || checkinOpen;
+  const nextWeight =
+    t.kind === 'lift' && st.current != null
+      ? Math.min(t.targetValue, st.current + (units === 'us' ? 2.26796 : 2.5)) // one small jump: 5 lb / 2.5 kg
+      : undefined;
+  const doThis =
+    t.plan?.actions[0] ??
+    (t.kind === 'lift' && t.exercise
+      ? `${t.exercise} 3 × 8${nextWeight ? ` at ${fmtTargetValue(t, nextWeight, units)} ${unit}` : ''} in your next workout that trains it.`
+      : t.kind === 'steps'
+        ? `Average ${fmtTargetValue(t, t.targetValue, units)} steps a day. Today counts.`
+        : t.kind === 'workouts'
+          ? `Get ${fmtTargetValue(t, t.targetValue, units)} workouts in this week.`
+          : t.kind === 'bodyweight' || t.kind === 'measurement'
+            ? 'Log it twice this week so the trend stays honest.'
+            : 'Check in with where you are today.');
+  const addToNext = () => {
+    if (!t.exercise) return;
+    const st8 = useStore.getState();
+    const live = st8.workouts.find((w) => !w.finishedAt);
+    if (live) {
+      if (!live.exercises.some((e) => e.name === t.exercise)) addPlannedExercises(live.id, [{ name: t.exercise, sets: 3, reps: '8' }]);
+      setAdded('Added to your workout in progress');
+      return;
+    }
+    const split = st8.splits.find((x) => x.id === st8.activeSplitId);
+    const nxt = split ? upNext(split, st8.workouts) : undefined;
+    if (split && nxt) {
+      if (!nxt.workout.exercises.some((e) => e.name === t.exercise))
+        saveSplit({
+          ...split,
+          workouts: split.workouts.map((w) =>
+            w.id === nxt.workout.id ? { ...w, exercises: [...w.exercises, { name: t.exercise!, sets: 3, reps: '8' }] } : w,
+          ),
+        });
+      setAdded(`Added to ${nxt.workout.title}`);
+      return;
+    }
+    router.push(`/workout/${startPlannedWorkout(t.title, [{ name: t.exercise, sets: 3, reps: '8' }])}`);
+  };
 
   const confirm = (title: string, msg: string, action: string, go: () => void) => {
     if (Platform.OS === 'web') {
@@ -142,44 +203,33 @@ export default function TargetScreen() {
         }}
       />
       <Screen padTop={false}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Eyebrow>{TARGET_KIND_LABEL[t.kind]}</Eyebrow>
-          <StatusPill t={t} />
-        </Row>
+        <Eyebrow>{`Target · ${t.exercise ?? TARGET_KIND_LABEL[t.kind]}`}</Eyebrow>
         <Text style={{ fontFamily: fonts.display, fontSize: 32, color: colors.cream, marginTop: space(1) }}>{t.title}</Text>
-        <Body muted style={{ fontSize: 14 }}>
-          {describeTarget(t, units)}
-        </Body>
 
-        <Card tone="bone" style={{ marginTop: space(5) }}>
-          <Row gap={4}>
-            {t.kind === 'steps' || t.kind === 'workouts' ? null : (
-              <Stat label="Start" value={fmtTargetValue(t, t.startValue, units)} unit={unit} />
-            )}
-            <Stat
-              label={t.kind === 'steps' ? '7-day avg' : t.kind === 'workouts' ? 'This week' : 'Now'}
-              value={fmtTargetValue(t, st.current, units)}
-              unit={st.current != null ? unit : undefined}
-            />
-            <Stat label="Target" value={fmtTargetValue(t, t.targetValue, units)} unit={unit} />
+        <Card tone="bone" style={{ marginTop: space(4) }}>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
+            <Text style={{ fontFamily: fonts.display, fontSize: 36, color: colors.onBone }}>
+              {fmtTargetValue(t, st.current, units)}
+              <Text style={{ fontFamily: fonts.display, fontSize: 16, color: colors.onBoneMuted }}>
+                {`  of ${fmtTargetValue(t, t.targetValue, units)}${unit ? ` ${unit}` : ''}`}
+              </Text>
+            </Text>
+            <StatusPill t={t} />
           </Row>
-          <ProgressBar progress={st.progress} expected={t.status === 'active' ? st.expected : undefined} />
-          <Row style={{ justifyContent: 'space-between', marginTop: space(2) }}>
-            <Text style={smallOnBone}>{Math.round(st.progress * 100)}% of the way</Text>
-            <Text style={smallOnBone}>
-              {t.status === 'active'
-                ? `${st.daysLeft} day${st.daysLeft === 1 ? '' : 's'} left · by ${fmtDate(t.endDate)}`
+          <ProgressBar progress={st.progress} expected={t.status === 'active' && !st.reached ? st.expected : undefined} />
+          <Text style={[smallOnBone, { marginTop: space(2) }]}>
+            {[
+              `${Math.round(st.progress * 100)}% of the way`,
+              toGo,
+              t.status === 'active'
+                ? `due ${fmtDate(t.endDate)} (${st.daysLeft >= 14 ? `${Math.round(st.daysLeft / 7)} weeks` : `${st.daysLeft} day${st.daysLeft === 1 ? '' : 's'}`})`
                 : t.status === 'done'
-                  ? 'Completed'
-                  : 'Archived'}
-            </Text>
-          </Row>
-          {t.status === 'active' && st.current != null && !st.reached && st.expected > 0 && st.expected < 1 ? (
-            <Text style={[smallOnBone, { marginTop: space(2) }]}>
-              The tick marks where you’d be on a steady pace.{' '}
-              {st.onTrack ? 'You’re keeping up.' : 'You’re a little behind — the plan below can help.'}
-            </Text>
-          ) : null}
+                  ? 'completed'
+                  : 'archived',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
         </Card>
 
         {fresh ? (
@@ -205,14 +255,40 @@ export default function TargetScreen() {
 
         {series.length >= 2 ? (
           <>
-            <SectionHeader title="Trend" />
-            <Card>
-              <LineChart data={series} width={width - space(20)} goal={goalLine} formatY={runChart ? (n) => fmtTime(n * 60) : undefined} />
+            <Card style={{ marginTop: space(3) }}>
+              <Row style={{ justifyContent: 'space-between', marginBottom: space(3) }}>
+                <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 16, color: colors.cream }}>Trend</Text>
+                <Text style={small}>{`Since ${fmtDate(t.startDate)}${trendChange}`}</Text>
+              </Row>
+              <LineChart
+                data={series}
+                width={width - space(20)}
+                goal={goalLine}
+                goalLabel={`Target ${fmtTargetValue(t, t.targetValue, units)}`}
+                pace={pace}
+                formatY={runChart ? (n) => fmtTime(n * 60) : undefined}
+              />
             </Card>
           </>
         ) : null}
 
-        {t.status === 'active' ? (
+        {t.status === 'active' && !st.reached ? (
+          <Card style={{ marginTop: space(3), gap: space(3) }}>
+            <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 16, color: colors.cream }}>This week, do this</Text>
+            <Body style={{ fontSize: 15 }}>{doThis}</Body>
+            {added ? <Text style={[small, { color: colors.latte }]}>{`✓ ${added}`}</Text> : null}
+            <Row gap={2}>
+              {t.kind === 'lift' && t.exercise && !added ? (
+                <Button small variant="secondary" title="Add to next workout" style={{ flex: 1 }} onPress={addToNext} />
+              ) : null}
+              {!needsCheckins ? (
+                <Button small variant="secondary" title={checkinOpen ? 'Close' : 'Check in'} onPress={() => setCheckinOpen((v) => !v)} />
+              ) : null}
+            </Row>
+          </Card>
+        ) : null}
+
+        {t.status === 'active' && showCheckin ? (
           <>
             <SectionHeader title="Check in" />
             <Card style={{ gap: space(3) }}>
@@ -221,11 +297,9 @@ export default function TargetScreen() {
                   ? t.kind === 'run'
                     ? `Log your latest ${t.runDistance ?? ''} time.`
                     : 'Log where you are today.'
-                  : t.kind === 'bodyweight' || t.kind === 'measurement'
-                    ? 'This updates from your body log. You can also check in here.'
-                    : t.kind === 'lift'
-                      ? `This updates from logged ${t.exercise} sets. Check in here for a lift you did elsewhere.`
-                      : 'This updates automatically. Check in to override today.'}
+                  : t.kind === 'lift'
+                    ? 'For a lift you did somewhere else.'
+                    : 'Overrides today’s number.'}
               </Body>
               <Row>
                 <Field

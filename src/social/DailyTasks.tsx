@@ -49,7 +49,7 @@ export function DailyTasks({ c, compact, onChanged }: { c: Challenge; compact?: 
               gap: space(3),
               padding: compact ? space(2.5) : space(3),
               borderRadius: radius.md,
-              backgroundColor: on ? 'rgba(107,105,71,0.28)' : colors.bgRaised,
+              backgroundColor: on ? 'rgba(232,224,210,0.13)' : colors.bgRaised,
             }}
           >
             <View
