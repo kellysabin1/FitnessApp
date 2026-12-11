@@ -73,7 +73,7 @@ export function copySharedSplit(shared: SharedSplit, sharedBy: string): Split {
 
 /** Copy (web) or open the share sheet (iPhone app) with the code. */
 export async function sendCode(code: string, splitName: string): Promise<'copied' | 'shared'> {
-  const message = `Copy my “${splitName}” split in rep.: open Train → New split → Use a friend’s code, and enter ${code}`;
+  const message = `Copy my “${splitName}” split in rep.: open Train → New split → Friend’s code, and enter ${code}`;
   if (Platform.OS === 'web') {
     const nav =
       typeof navigator !== 'undefined' ? (navigator as Navigator & { share?: (d: { text: string }) => Promise<void> }) : undefined;

@@ -23,6 +23,7 @@ const mySplit = {
 
 test('share a split: get a code; only exercises and set counts leave the phone', async ({ page, seed, store }) => {
   await seed({ splits: [mySplit] }, '/split/sp1');
+  await page.getByRole('button', { name: 'Share' }).click();
   await page.getByRole('button', { name: 'Get a share code' }).click();
   await expect(page.getByText('K7P2QD')).toBeVisible();
   expect((await store()).splits[0].shareCode).toBe('K7P2QD');

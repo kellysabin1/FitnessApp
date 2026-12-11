@@ -30,24 +30,24 @@ Tick items off as they ship. Phases are shipped as separate PRs.
 
 ## Phase 2 — Train and workout logger
 
-- [ ] Train: bone “Up next” card; Create row (Workout / Split / Challenge); current challenge
+- [x] Train: bone “Up next” card; Create row (Workout / Split / Challenge); current challenge
       under it; “Picked for you” starters ranked by gender, goals, level and equipment, with a
       reason line, duration and Edit.
-- [ ] Logger: LAST column on every set row; Finish button (raspberry) with delete in a “•••” menu;
+- [x] Logger: LAST column on every set row; Finish button (raspberry) with delete in a “•••” menu;
       done rows = faded bone tint + solid bone tick; “▲ +5 lb vs last time” raspberry badge;
       plate math naming the bar (“45 lb bar + 45 & 10 lb plates each side”).
-- [ ] Optional rest timer: per-exercise “⏱ Rest 2:00 · On” chip (change time / turn off), global
-      setting, bone timer card with −15s/+15s/Skip/Turn off and next-set preview; raspberry bar.
-- [ ] Workout finished: bone summary (time, sets, lb lifted, new bests), mood 1–5 with words
+- [x] Optional rest timer: per-exercise “⏱ Rest 2:00 · On” chip (change time / turn off), global
+      setting (Profile → Rest timer between sets), bone timer card with −15s/+15s/Skip/Turn off and next-set preview; raspberry bar.
+- [x] Workout finished: bone summary (time, sets, lb lifted, new bests), mood 1–5 with words
       (Rough · Meh · Solid · Strong · Best), note, “Share with friends” (off by default),
       challenge points earned, raspberry Save.
-- [ ] Split page: “2 of 4 this week” history dots, bone Up next with length/last done/Start,
-      compact drag-to-reorder list (Done / Up next / Then), Share link.
-- [ ] New split: bone coach-built card prefilled from set-up (days, note), “Picked for you”
+- [x] Split page: “2 of 4 this week” history dots, bone Up next with length/last done/Start,
+      compact list (tap a row to reorder with arrows; no drag library in the app yet) (Done / Up next / Then), Share link.
+- [x] New split: bone coach-built card prefilled from set-up (days, note), “Picked for you”
       ready-mades with reasons, small Friend's code / Build your own cards.
-- [ ] Exercise picker: muscle filter chips, “Last 150×8” and equipment per row, bone tray with
+- [x] Exercise picker: muscle filter chips, “Last 150×8” and equipment per row, bone tray with
       raspberry Add, “Create your own exercise” link.
-- [ ] Log a past workout: When first (Today/Yesterday/Pick), start + length, split's next workout
+- [x] Log a past workout: When first (Today/Yesterday/Pick), start + length, split's next workout
       preselected as bone card, then Recent / Starter / Blank rows.
 
 ## Phase 3 — Progress, targets, quick log

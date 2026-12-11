@@ -67,3 +67,13 @@ export function pickStarters(templates: Template[], profile: Profile, workouts: 
   });
   return scored.sort((a, b) => b.score - a.score || a.i - b.i).map(({ template, reason, minutes }) => ({ template, reason, minutes }));
 }
+
+/** Typical length of a planned workout: your past sessions with this title, else ~8 min per exercise. */
+export function plannedMinutes(title: string, exercises: number, workouts: Workout[]) {
+  const past = workouts
+    .filter((w) => w.finishedAt && w.title === title)
+    .map(workoutDurationMin)
+    .sort((a, b) => a - b);
+  if (past.length) return Math.max(5, Math.round(past[Math.floor(past.length / 2)] / 5) * 5);
+  return Math.max(15, Math.round((exercises * 8) / 5) * 5);
+}

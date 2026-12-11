@@ -35,10 +35,13 @@ test('ready-made split: saved as active, Up next rolls forward after finishing',
     '/train',
   );
   await page.getByText('+ New split').click();
-  await page.getByText('Start from a ready-made split', { exact: true }).click();
-  await expect(page.getByText('Recommended for your goals').filter({ visible: true }).first()).toBeVisible();
-  await page.getByText('Use this split', { exact: true }).first().click();
-  await expect(page.getByText('Your active split')).toBeVisible();
+  await expect(page.getByText('Picked for you').filter({ visible: true })).toBeVisible();
+  const pick = page.getByText('Fits your get stronger goal').filter({ visible: true }).first();
+  await expect(pick).toBeVisible();
+  await pick.click();
+  await page.getByText('Use this split', { exact: true }).filter({ visible: true }).first().click();
+  await expect(page.getByText('Active split', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Up next · 1 of/)).toBeVisible();
   let s = await store();
   expect(s.splits).toHaveLength(1);
   expect(s.activeSplitId).toBe(s.splits[0].id);
@@ -154,11 +157,12 @@ test('custom target: check-in moves progress; editing keeps history and retitles
 
 test('AI split: asks to allow the coach before showing the form, then keeps you on the page', async ({ page, seed, store }) => {
   await seed({}, '/split-new'); // this account hasn't allowed the AI coach yet
-  await page.getByText('Let your coach build it', { exact: true }).click();
+  await expect(page.getByText('Based on your set-up', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Build my split' }).click();
   await expect(page.getByText('First, allow the AI coach')).toBeVisible();
   // nothing to type into yet — so nothing can be lost
   await expect(page.getByLabel('Anything specific? (optional)', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Start from a ready-made split')).toBeVisible();
+  await expect(page.getByText('Pick a ready-made split')).toBeVisible();
   await page.getByRole('button', { name: 'Allow the AI coach' }).click();
   const box = page.getByLabel('Anything specific? (optional)', { exact: true });
   await expect(box).toBeVisible();

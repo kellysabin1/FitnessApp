@@ -1,20 +1,20 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { generateSplit } from '@/src/coach';
 import { CoachGate } from '@/src/components/CoachGate';
-import { Body, Button, Card, Chip, Eyebrow, Field, H2, Icon, type IconName, Row, Screen } from '@/src/components/ui';
-import { byGoals, makeSplitFromStarter, STARTER_SPLITS } from '@/src/splits';
+import { Body, Button, Card, Chip, Eyebrow, Field, H2, Icon, Row, Screen } from '@/src/components/ui';
+import { makeSplitFromStarter, STARTER_SPLITS, type StarterSplit } from '@/src/splits';
 import { copySharedSplit, lookupSharedSplit, normalizeCode, type SharedSplit } from '@/src/splitShare';
-import { uid, useStore } from '@/src/store';
+import { GOAL_LABEL, type Profile, uid, useStore } from '@/src/store';
 import { colors, fonts, radius, space } from '@/src/theme';
 import type { Split } from '@/src/training';
 
-type Mode = 'pick' | 'ai' | 'starter' | 'own' | 'code';
+type Mode = 'pick' | 'ai' | 'own' | 'code';
 
 export default function NewSplit() {
-  const goals = useStore((s) => s.profile.goals);
-  const defaultDays = useStore((s) => s.profile.daysPerWeek);
+  const profile = useStore((s) => s.profile);
+  const defaultDays = profile.daysPerWeek;
   const saveSplit = useStore((s) => s.saveSplit);
   const setActive = useStore((s) => s.setActiveSplit);
   const params = useLocalSearchParams<{ mode?: string }>();
@@ -25,6 +25,9 @@ export default function NewSplit() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const [seeAll, setSeeAll] = useState(false);
+  const [openStarter, setOpenStarter] = useState<string | null>(null);
+  const [autoRun, setAutoRun] = useState(false);
 
   const keep = (sp: Split, makeActive: boolean) => {
     saveSplit(sp);
@@ -46,33 +49,86 @@ export default function NewSplit() {
   };
 
   if (mode === 'pick') {
+    const picks = pickSplits(STARTER_SPLITS, profile);
+    const shown = seeAll ? picks : picks.slice(0, 2);
+    const setup = [
+      profile.goals.map((g) => GOAL_LABEL[g].toLowerCase()).join(', '),
+      profile.experience,
+      `${days} days`,
+      profile.equipment.trim().toLowerCase(),
+    ]
+      .filter(Boolean)
+      .join(' · ');
     return (
       <Screen padTop={false} contentStyle={{ gap: space(3) }}>
-        <Body muted>A split is a set of workouts you rotate through in order. Miss a day and the next one simply waits.</Body>
-        <Option
-          icon="sparkles-outline"
-          title="Let your coach build it"
-          text="Designed around your goals, experience, equipment and targets."
-          onPress={() => setMode('ai')}
-        />
-        <Option
-          icon="albums-outline"
-          title="Start from a ready-made split"
-          text="Proven layouts you can edit afterwards."
-          onPress={() => setMode('starter')}
-        />
-        <Option
-          icon="people-outline"
-          title="Use a friend’s code"
-          text="Copy a friend’s split with its 6-character code — their exercises and sets, your own weights."
-          onPress={() => setMode('code')}
-        />
-        <Option
-          icon="create-outline"
-          title="Build your own"
-          text="Name it and add the workouts you already do each week."
-          onPress={() => setMode('own')}
-        />
+        <Card tone="bone" style={{ gap: space(3) }}>
+          <Row gap={2}>
+            <Icon name="sparkles" size={16} color={colors.brass} />
+            <Text style={styles.boneTitle}>Let your coach build it</Text>
+          </Row>
+          <Text style={styles.boneText}>{`Based on your set-up: ${setup}`}</Text>
+          <Row gap={2}>
+            {[2, 3, 4, 5, 6].map((d) => (
+              <Pressable
+                key={d}
+                onPress={() => setDays(d)}
+                accessibilityRole="button"
+                accessibilityLabel={`${d} days a week`}
+                accessibilityState={{ selected: days === d }}
+                style={[styles.dayChip, days === d && { backgroundColor: colors.onBone, borderColor: colors.onBone }]}
+              >
+                <Text style={[styles.dayText, days === d && { color: colors.cream }]}>{d}</Text>
+              </Pressable>
+            ))}
+          </Row>
+          <Button
+            title="Build my split"
+            onPress={() => {
+              setAutoRun(true);
+              setMode('ai');
+            }}
+          />
+        </Card>
+
+        <Row style={{ justifyContent: 'space-between', marginTop: space(4) }}>
+          <H2>Picked for you</H2>
+          {picks.length > 2 ? (
+            <Pressable onPress={() => setSeeAll((v) => !v)} hitSlop={10} accessibilityRole="button">
+              <Text style={styles.link}>{seeAll ? 'Show fewer' : 'See all'}</Text>
+            </Pressable>
+          ) : null}
+        </Row>
+        <Card style={{ padding: 0 }}>
+          {shown.map(({ split: st, reason }, i) => {
+            const isOpen = openStarter === st.name;
+            return (
+              <View key={st.name} style={[styles.row, i > 0 && styles.rowLine]}>
+                <Pressable onPress={() => setOpenStarter(isOpen ? null : st.name)} accessibilityRole="button" accessibilityLabel={st.name}>
+                  <Row>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.rowTitle}>{st.name}</Text>
+                      <Text style={styles.rowMeta}>{st.workouts.map((w) => w.title).join(' · ')}</Text>
+                      <Text style={styles.reason}>{reason}</Text>
+                    </View>
+                    <Icon name={isOpen ? 'chevron-down' : 'chevron-forward'} size={16} color={colors.textMuted} />
+                  </Row>
+                </Pressable>
+                {isOpen ? (
+                  <View style={{ gap: space(2), marginTop: space(2) }}>
+                    <Body muted style={{ fontSize: 13 }}>
+                      {st.blurb}
+                    </Body>
+                    <Button small title="Use this split" onPress={() => keep(makeSplitFromStarter(st), true)} />
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </Card>
+        <Row gap={3} style={{ marginTop: space(2) }}>
+          <SmallOption title="Friend’s code" text="Copy their split" onPress={() => setMode('code')} />
+          <SmallOption title="Build your own" text="From scratch" onPress={() => setMode('own')} />
+        </Row>
       </Screen>
     );
   }
@@ -98,29 +154,6 @@ export default function NewSplit() {
     );
   }
 
-  if (mode === 'starter') {
-    return (
-      <Screen padTop={false} contentStyle={{ gap: space(3) }}>
-        {byGoals(STARTER_SPLITS, goals).map((st) => {
-          const rec = st.goals.some((g) => goals.includes(g));
-          return (
-            <Card key={st.name} style={{ gap: space(2) }}>
-              {rec ? <Eyebrow color={colors.latte}>Recommended for your goals</Eyebrow> : null}
-              <H2 style={{ fontSize: 21 }}>{st.name}</H2>
-              <Body muted style={{ fontSize: 13 }}>
-                {st.blurb}
-              </Body>
-              <Body muted style={{ fontSize: 12 }}>
-                {st.workouts.map((w) => w.title).join(' → ')}
-              </Body>
-              <Button small title="Use this split" onPress={() => keep(makeSplitFromStarter(st), true)} style={{ marginTop: space(1) }} />
-            </Card>
-          );
-        })}
-      </Screen>
-    );
-  }
-
   // AI — only once the coach can actually be used, so nobody types out a request for nothing
   return (
     <Screen padTop={false} contentStyle={{ gap: space(5), paddingBottom: space(16) }}>
@@ -130,11 +163,19 @@ export default function NewSplit() {
             <Body muted style={{ fontSize: 13 }}>
               Or skip the coach:
             </Body>
-            <Button small variant="secondary" title="Start from a ready-made split" onPress={() => setMode('starter')} />
+            <Button small variant="secondary" title="Pick a ready-made split" onPress={() => setMode('pick')} />
             <Button small variant="ghost" title="Build your own" onPress={() => setMode('own')} />
           </>
         }
       >
+        {autoRun ? (
+          <AutoRun
+            run={() => {
+              setAutoRun(false);
+              void generate();
+            }}
+          />
+        ) : null}
         <View style={{ gap: space(2) }}>
           <Text style={label}>Workouts per week</Text>
           <Row gap={2}>
@@ -203,28 +244,69 @@ export default function NewSplit() {
   );
 }
 
-function Option({ icon, title, text, onPress }: { icon: IconName; title: string; text: string; onPress: () => void }) {
+function SmallOption({ title, text, onPress }: { title: string; text: string; onPress: () => void }) {
   return (
-    <Pressable
-      onPress={onPress}
-      style={{
-        flexDirection: 'row',
-        gap: space(3),
-        padding: space(4),
-        borderRadius: radius.lg,
-        borderWidth: 1,
-        borderColor: colors.line,
-        backgroundColor: colors.card,
-      }}
-    >
-      <Icon name={icon} size={22} color={colors.latte} />
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.cream }}>{title}</Text>
-        <Text style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted, marginTop: 2 }}>{text}</Text>
-      </View>
-      <Icon name="chevron-forward" size={18} color={colors.textMuted} />
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={styles.small}>
+      <Text style={styles.rowTitle}>{title}</Text>
+      <Text style={styles.rowMeta}>{text}</Text>
     </Pressable>
   );
+}
+
+/** Ready-made splits ranked for this person: goals first, then how close the days are to theirs. */
+function pickSplits(splits: StarterSplit[], profile: Profile) {
+  return splits
+    .map((st) => {
+      const goals = st.goals.filter((g) => profile.goals.includes(g));
+      const dayGap = Math.abs(st.days - (profile.daysPerWeek || 4));
+      const reason = goals.length
+        ? `Fits your ${GOAL_LABEL[goals[0]].toLowerCase()} goal`
+        : dayGap === 0
+          ? `Matches your ${st.days} days a week`
+          : `${st.days} days a week`;
+      return { split: st, reason, score: goals.length * 3 - dayGap };
+    })
+    .sort((a, b) => b.score - a.score);
+}
+
+const styles = StyleSheet.create({
+  boneTitle: { fontFamily: fonts.bodyBold, fontSize: 17, color: colors.onBone },
+  boneText: { fontFamily: fonts.body, fontSize: 13, color: colors.onBoneMuted },
+  dayChip: {
+    flex: 1,
+    height: 40,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(43,33,28,0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.onBone },
+  link: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.textMuted },
+  row: { paddingHorizontal: space(4), paddingVertical: space(3.5) },
+  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  rowTitle: { fontFamily: fonts.bodyMedium, fontSize: 16, color: colors.cream },
+  rowMeta: { fontFamily: fonts.body, fontSize: 13, color: colors.textMuted, marginTop: 2 },
+  reason: { fontFamily: fonts.body, fontSize: 13, color: colors.latte, marginTop: 2 },
+  small: {
+    flex: 1,
+    padding: space(4),
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.card,
+  },
+});
+
+/** Runs once when it mounts — used to build the split as soon as the coach is allowed. */
+function AutoRun({ run }: { run: () => void }) {
+  const ran = useRef(false);
+  useEffect(() => {
+    if (ran.current) return;
+    ran.current = true;
+    run();
+  }, [run]);
+  return null;
 }
 
 const label = { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.textMuted, letterSpacing: 0.4 } as const;

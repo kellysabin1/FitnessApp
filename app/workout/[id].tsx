@@ -131,7 +131,11 @@ export default function WorkoutScreen() {
             <Row gap={3}>
               {!isDone && !finishing ? (
                 <Pressable
-                  onPress={() => hasSet && setFinishing(true)}
+                  onPress={() => {
+                    if (!hasSet) return;
+                    setRest(null);
+                    setFinishing(true);
+                  }}
                   disabled={!hasSet}
                   hitSlop={8}
                   accessibilityRole="button"
@@ -165,164 +169,172 @@ export default function WorkoutScreen() {
             </Pressable>
           </Card>
         ) : null}
-        {rest ? (
-          <View style={{ marginBottom: space(3) }}>
-            <RestTimer
-              rest={rest}
-              onChange={setRest}
-              onDone={endRest}
-              onTurnOff={() => {
-                setRest(null);
-                setStore({ restTimer: { ...restTimer, on: false } });
-                // exercise-level settings would keep it on, so clear them for this workout
-                update(w.id, (cur) => ({ ...cur, exercises: cur.exercises.map((e) => ({ ...e, restSec: undefined })) }));
+        {finishing && hasSet ? (
+          <>
+            <FinishSummary
+              workoutId={w.id}
+              mood={mood}
+              setMood={setMood}
+              onSave={(share) => {
+                saved.current = true;
+                update(w.id, (cur) => ({ ...cur, shareWithFriends: share }));
+                finishWorkout(w.id, mood);
+                afterWorkoutSaved(w.id, { announce: true });
+                router.back();
               }}
             />
-          </View>
-        ) : null}
-        {isDone ? (
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Eyebrow>{`${whenLabel(w.startedAt)} · ${workoutDurationMin(w)} min`}</Eyebrow>
-            <Pressable onPress={() => setEditingWhen((v) => !v)} hitSlop={10}>
-              <Text style={styles.link}>{editingWhen ? 'Done' : 'Change'}</Text>
-            </Pressable>
-          </Row>
+            <Button title="Back to workout" variant="ghost" style={{ marginTop: space(2) }} onPress={() => setFinishing(false)} />
+          </>
         ) : (
-          <Eyebrow>In session</Eyebrow>
-        )}
-        {isDone && editingWhen ? (
-          <Card style={{ marginTop: space(3) }}>
-            <WhenPicker
-              value={{ start: new Date(w.startedAt), durationMin: workoutDurationMin(w) }}
-              onChange={(v: When) =>
-                update(w.id, (cur) => ({
-                  ...cur,
-                  startedAt: v.start.toISOString(),
-                  finishedAt: new Date(+v.start + v.durationMin * 60000).toISOString(),
-                }))
-              }
+          <>
+            {rest ? (
+              <View style={{ marginBottom: space(3) }}>
+                <RestTimer
+                  rest={rest}
+                  onChange={setRest}
+                  onDone={endRest}
+                  onTurnOff={() => {
+                    setRest(null);
+                    setStore({ restTimer: { ...restTimer, on: false } });
+                    // exercise-level settings would keep it on, so clear them for this workout
+                    update(w.id, (cur) => ({ ...cur, exercises: cur.exercises.map((e) => ({ ...e, restSec: undefined })) }));
+                  }}
+                />
+              </View>
+            ) : null}
+            {isDone ? (
+              <Row style={{ justifyContent: 'space-between' }}>
+                <Eyebrow>{`${whenLabel(w.startedAt)} · ${workoutDurationMin(w)} min`}</Eyebrow>
+                <Pressable onPress={() => setEditingWhen((v) => !v)} hitSlop={10}>
+                  <Text style={styles.link}>{editingWhen ? 'Done' : 'Change'}</Text>
+                </Pressable>
+              </Row>
+            ) : (
+              <Eyebrow>In session</Eyebrow>
+            )}
+            {isDone && editingWhen ? (
+              <Card style={{ marginTop: space(3) }}>
+                <WhenPicker
+                  value={{ start: new Date(w.startedAt), durationMin: workoutDurationMin(w) }}
+                  onChange={(v: When) =>
+                    update(w.id, (cur) => ({
+                      ...cur,
+                      startedAt: v.start.toISOString(),
+                      finishedAt: new Date(+v.start + v.durationMin * 60000).toISOString(),
+                    }))
+                  }
+                />
+              </Card>
+            ) : null}
+            <Row gap={2}>
+              <TextInput
+                value={w.title}
+                onChangeText={(title) => update(w.id, (cur) => ({ ...cur, title }))}
+                style={[styles.title, { flex: 1 }]}
+                placeholderTextColor={colors.textFaint}
+                accessibilityLabel="Workout name"
+              />
+              <Dictate
+                onText={(spoken) => update(w.id, (cur) => ({ ...cur, title: spoken.trim().replace(/^./, (c) => c.toUpperCase()) }))}
+                label="the workout name"
+              />
+            </Row>
+
+            {w.exercises.some((e) => e.category !== 'cardio') && !w.exercises.some((e) => e.sets.some((x) => x.warmup || x.type)) ? (
+              <Body muted style={{ fontSize: 12, marginTop: space(3) }}>
+                Tip: tap a set number to mark it as a warm-up (W), drop set (D) or to failure (F).
+              </Body>
+            ) : null}
+            <View style={{ gap: space(4), marginTop: space(4) }}>
+              {w.exercises.map((ex, idx) => (
+                <ExerciseCard
+                  key={ex.id}
+                  ex={ex}
+                  superset={supersetLetters.get(ex.supersetId ?? '')}
+                  linkedToNext={!!ex.supersetId && w.exercises[idx + 1]?.supersetId === ex.supersetId}
+                  onToggleSuperset={idx < w.exercises.length - 1 ? () => toggleSuperset(idx) : undefined}
+                  units={units}
+                  previous={previousSession(allWorkouts, ex.name, w.id)}
+                  autoDone={isDone}
+                  restSec={isDone ? undefined : restFor(ex, restTimer)}
+                  onRestChange={(sec) => setEx(ex.id, (e) => ({ ...e, restSec: sec }))}
+                  onSetDone={(i) => {
+                    const sec = restFor(ex, restTimer);
+                    if (isDone || !sec) return;
+                    const nextSet = ex.sets.findIndex((x, j) => j > i && !x.done);
+                    const nextEx = nextSet < 0 ? w.exercises.slice(idx + 1).find((e) => e.sets.some((x) => !x.done)) : undefined;
+                    const target = nextSet >= 0 ? ex.sets[nextSet] : nextEx?.sets.find((x) => !x.done);
+                    const what = target?.weightKg && target.reps ? ` · ${displayWeight(target.weightKg, units)} × ${target.reps}` : '';
+                    const next = nextSet >= 0 ? `${ex.name} set ${nextSet + 1}${what}` : nextEx ? `${nextEx.name}${what}` : undefined;
+                    setRest({ endsAt: Date.now() + sec * 1000, total: sec, exName: ex.name, next });
+                  }}
+                  onChange={(fn) => setEx(ex.id, fn)}
+                  onRemove={() => update(w.id, (cur) => ({ ...cur, exercises: cur.exercises.filter((e) => e.id !== ex.id) }))}
+                />
+              ))}
+            </View>
+
+            <Button
+              title="Add exercise"
+              icon="add"
+              variant="secondary"
+              style={{ marginTop: space(5) }}
+              onPress={() => router.push({ pathname: '/exercise-picker', params: { workoutId: w.id } })}
             />
-          </Card>
-        ) : null}
-        <Row gap={2}>
-          <TextInput
-            value={w.title}
-            onChangeText={(title) => update(w.id, (cur) => ({ ...cur, title }))}
-            style={[styles.title, { flex: 1 }]}
-            placeholderTextColor={colors.textFaint}
-            accessibilityLabel="Workout name"
-          />
-          <Dictate
-            onText={(spoken) => update(w.id, (cur) => ({ ...cur, title: spoken.trim().replace(/^./, (c) => c.toUpperCase()) }))}
-            label="the workout name"
-          />
-        </Row>
+            {!w.finishedAt ? (
+              <View style={{ marginTop: space(3) }}>
+                <VoiceLog showOpen={false} />
+              </View>
+            ) : null}
 
-        {w.exercises.some((e) => e.category !== 'cardio') && !w.exercises.some((e) => e.sets.some((x) => x.warmup || x.type)) ? (
-          <Body muted style={{ fontSize: 12, marginTop: space(3) }}>
-            Tip: tap a set number to mark it as a warm-up (W), drop set (D) or to failure (F).
-          </Body>
-        ) : null}
-        <View style={{ gap: space(4), marginTop: space(4) }}>
-          {w.exercises.map((ex, idx) => (
-            <ExerciseCard
-              key={ex.id}
-              ex={ex}
-              superset={supersetLetters.get(ex.supersetId ?? '')}
-              linkedToNext={!!ex.supersetId && w.exercises[idx + 1]?.supersetId === ex.supersetId}
-              onToggleSuperset={idx < w.exercises.length - 1 ? () => toggleSuperset(idx) : undefined}
-              units={units}
-              previous={previousSession(allWorkouts, ex.name, w.id)}
-              autoDone={isDone}
-              restSec={isDone ? undefined : restFor(ex, restTimer)}
-              onRestChange={(sec) => setEx(ex.id, (e) => ({ ...e, restSec: sec }))}
-              onSetDone={(i) => {
-                const sec = restFor(ex, restTimer);
-                if (isDone || !sec) return;
-                const nextSet = ex.sets.findIndex((x, j) => j > i && !x.done);
-                const nextEx = nextSet < 0 ? w.exercises.slice(idx + 1).find((e) => e.sets.some((x) => !x.done)) : undefined;
-                const target = nextSet >= 0 ? ex.sets[nextSet] : nextEx?.sets.find((x) => !x.done);
-                const what = target?.weightKg && target.reps ? ` · ${displayWeight(target.weightKg, units)} × ${target.reps}` : '';
-                const next = nextSet >= 0 ? `${ex.name} set ${nextSet + 1}${what}` : nextEx ? `${nextEx.name}${what}` : undefined;
-                setRest({ endsAt: Date.now() + sec * 1000, total: sec, exName: ex.name, next });
-              }}
-              onChange={(fn) => setEx(ex.id, fn)}
-              onRemove={() => update(w.id, (cur) => ({ ...cur, exercises: cur.exercises.filter((e) => e.id !== ex.id) }))}
-            />
-          ))}
-        </View>
+            <View>
+              <TextInput
+                value={w.notes ?? ''}
+                onChangeText={(notes) => update(w.id, (cur) => ({ ...cur, notes }))}
+                placeholder="Notes — how did it feel?"
+                placeholderTextColor={colors.textFaint}
+                multiline
+                style={[styles.notes, { paddingRight: space(12) }]}
+                accessibilityLabel="Workout notes"
+              />
+              <View style={{ position: 'absolute', right: space(2), bottom: space(2) }}>
+                <Dictate
+                  onText={(spoken) => update(w.id, (cur) => ({ ...cur, notes: appendDictation(cur.notes ?? '', spoken) }))}
+                  label="notes"
+                />
+              </View>
+            </View>
 
-        <Button
-          title="Add exercise"
-          icon="add"
-          variant="secondary"
-          style={{ marginTop: space(5) }}
-          onPress={() => router.push({ pathname: '/exercise-picker', params: { workoutId: w.id } })}
-        />
-        {!w.finishedAt ? (
-          <View style={{ marginTop: space(3) }}>
-            <VoiceLog showOpen={false} />
-          </View>
-        ) : null}
+            {isDone ? (
+              <Button
+                title={logged ? 'Save workout' : 'Done'}
+                icon="checkmark"
+                style={{ marginTop: space(6) }}
+                disabled={!hasSet}
+                onPress={() => {
+                  // logged-after-the-fact workouts get announced to challenges; edits to old ones just sync
+                  saved.current = true;
+                  afterWorkoutSaved(w.id, { announce: !!logged });
+                  router.back();
+                }}
+              />
+            ) : null}
 
-        <View>
-          <TextInput
-            value={w.notes ?? ''}
-            onChangeText={(notes) => update(w.id, (cur) => ({ ...cur, notes }))}
-            placeholder="Notes — how did it feel?"
-            placeholderTextColor={colors.textFaint}
-            multiline
-            style={[styles.notes, { paddingRight: space(12) }]}
-            accessibilityLabel="Workout notes"
-          />
-          <View style={{ position: 'absolute', right: space(2), bottom: space(2) }}>
-            <Dictate
-              onText={(spoken) => update(w.id, (cur) => ({ ...cur, notes: appendDictation(cur.notes ?? '', spoken) }))}
-              label="notes"
-            />
-          </View>
-        </View>
-
-        {isDone ? (
-          <Button
-            title={logged ? 'Save workout' : 'Done'}
-            icon="checkmark"
-            style={{ marginTop: space(6) }}
-            disabled={!hasSet}
-            onPress={() => {
-              // logged-after-the-fact workouts get announced to challenges; edits to old ones just sync
-              saved.current = true;
-              afterWorkoutSaved(w.id, { announce: !!logged });
-              router.back();
-            }}
-          />
-        ) : null}
-
-        {!isDone && !finishing && (
-          <Button
-            title="Finish workout"
-            variant="accent"
-            icon="checkmark"
-            style={{ marginTop: space(6) }}
-            disabled={!hasSet}
-            onPress={() => setFinishing(true)}
-          />
-        )}
-        {!hasSet ? needSet : null}
-
-        {finishing && hasSet && (
-          <FinishSummary
-            workoutId={w.id}
-            mood={mood}
-            setMood={setMood}
-            onSave={(share) => {
-              saved.current = true;
-              update(w.id, (cur) => ({ ...cur, shareWithFriends: share }));
-              finishWorkout(w.id, mood);
-              afterWorkoutSaved(w.id, { announce: true });
-              router.back();
-            }}
-          />
+            {!isDone && !finishing && (
+              <Button
+                title="Finish workout"
+                variant="accent"
+                icon="checkmark"
+                style={{ marginTop: space(6) }}
+                disabled={!hasSet}
+                onPress={() => {
+                  setRest(null);
+                  setFinishing(true);
+                }}
+              />
+            )}
+            {!hasSet ? needSet : null}
+          </>
         )}
       </Screen>
     </>
@@ -381,7 +393,7 @@ function FinishSummary({
   ];
 
   return (
-    <View style={{ marginTop: space(6), gap: space(3) }}>
+    <View style={{ gap: space(3) }}>
       <Card tone="bone" style={{ gap: space(3) }}>
         <Text style={[styles.cardTitle, { color: colors.onBone }]}>Workout done</Text>
         <Row style={{ justifyContent: 'space-between' }}>

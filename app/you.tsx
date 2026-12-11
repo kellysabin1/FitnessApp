@@ -28,6 +28,7 @@ import { checkCoachAccess, type CoachAccess, testCoachConnection } from '@/src/a
 import { Experience, Goal, GOAL_LABEL, SEX_OPTIONS, useStore } from '@/src/store';
 import { colors, fonts, space } from '@/src/theme';
 import { cmToFtIn, ftInToCm, inputToKg, kgToInput, weightLabel } from '@/src/units';
+import { mmss, REST_CHOICES } from '@/src/workoutMath';
 
 export default function You() {
   const s = useStore();
@@ -250,6 +251,23 @@ export default function You() {
           <Row gap={2}>
             <Chip label="lb · ft/in" active={u === 'us'} onPress={() => s.set({ units: 'us' })} />
             <Chip label="kg · cm" active={u === 'metric'} onPress={() => s.set({ units: 'metric' })} />
+          </Row>
+        </View>
+        <View style={{ gap: space(2) }}>
+          <Text style={styles.label}>Rest timer between sets</Text>
+          <Row gap={2} style={{ flexWrap: 'wrap' }}>
+            {REST_CHOICES.map((sec) => {
+              const rt = s.restTimer ?? { on: true, sec: 120 };
+              const active = sec ? rt.on && rt.sec === sec : !rt.on;
+              return (
+                <Chip
+                  key={sec}
+                  label={sec ? mmss(sec) : 'Off'}
+                  active={active}
+                  onPress={() => s.set({ restTimer: sec ? { on: true, sec } : { ...rt, on: false } })}
+                />
+              );
+            })}
           </Row>
         </View>
         {u === 'us' ? (

@@ -52,11 +52,12 @@ test('ticking a set starts the optional rest timer; it can be turned off', async
 test('logging a past workout saves it at the chosen time and sorts it into history', async ({ page, seed, store }) => {
   await seed({ workouts: [hipThrusts('Older session', 3)] }, '/train');
   await page.getByText('Log a past workout').click();
-  await expect(page.getByText('Forgot to log live?', { exact: false })).toBeVisible();
+  await expect(page.getByText('What did you do?')).toBeVisible();
+  await page.getByText('A starter or template').click();
   await page.getByText('Glutes & hamstrings', { exact: true }).last().click();
   await page.getByText('Yesterday', { exact: true }).filter({ visible: true }).last().click();
   await page.getByText('Morning', { exact: true }).filter({ visible: true }).last().click();
-  await page.getByText('Add exercises & sets').click();
+  await page.getByText('Next: check off your sets').click();
   const inputs = page.locator('input[inputmode="decimal"]').filter({ visible: true });
   await inputs.nth(0).fill('155');
   await inputs.nth(1).fill('8');
@@ -94,7 +95,7 @@ test('a workout needs a completed set before it can be finished', async ({ page,
   await page.getByText('Add exercise').click();
   await page.getByPlaceholder('Search exercises or muscles').fill('hip thrust');
   await page.getByText('Hip Thrust', { exact: true }).first().click();
-  await page.getByText('Add 1 exercise').click();
+  await page.getByLabel('Add 1 exercise').click();
   await page.getByLabel('Mark set done').filter({ visible: true }).first().click();
   await expect(page.getByText('Tick off at least one set to finish', { exact: false })).toHaveCount(0);
   await page.getByRole('button', { name: 'Finish workout' }).click();
@@ -110,7 +111,7 @@ test('a workout needs a completed set before it can be finished', async ({ page,
 test('leaving a past workout without any sets discards it', async ({ page, seed, store }) => {
   await seed({ workouts: [hipThrusts('Older session', 3)] }, '/train');
   await page.getByText('Log a past workout').click();
-  await page.getByText('Add exercises & sets').click();
+  await page.getByText('Next: check off your sets').click();
   await expect(page.getByText('leaving without one discards this workout', { exact: false })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save workout' })).toBeDisabled();
   await page.goBack();
