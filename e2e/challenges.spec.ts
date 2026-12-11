@@ -12,9 +12,9 @@ test('challenge setup: custom length, group plan rules and daily goals (max 6)',
   await expect(page.getByText('Add at least one workout to the plan.')).toBeVisible();
   await page.getByText('Mat Pilates', { exact: true }).click();
   await expect(page.getByText('Add at least one workout to the plan.')).toHaveCount(0);
-  await expect(page.getByText('Plan bonus')).toHaveCount(0);
+  await expect(page.getByText('Plan bonus', { exact: true })).toHaveCount(0);
   await page.getByText('Any workout', { exact: true }).click();
-  await expect(page.getByText('Plan bonus')).toBeVisible();
+  await expect(page.getByText('Plan bonus', { exact: true })).toBeVisible();
 
   for (const t of ['Drink 3 L water', 'Stretch 10 min', 'Walk outside 20 min', '8 hours of sleep', 'No added sugar']) {
     await page.getByText(t, { exact: true }).click();
@@ -44,7 +44,7 @@ test('friends are invited, not added: the invite shows as pending on the challen
   await seed({}, '/challenge/c1');
   await page.getByText('+ Invite a friend').click();
   await expect(page.getByText('nothing of theirs is shared until they join', { exact: false })).toBeVisible();
-  await page.getByText('Invite', { exact: true }).click();
+  await page.getByRole('button', { name: 'Invite', exact: true }).click();
   await expect(page.getByText('Invited', { exact: true })).toBeVisible();
   await expect(page.getByText('Invite sent to Bestie', { exact: false })).toBeVisible();
   expect((await mockState()).invites).toEqual([{ challenge_id: 'c1', user_id: 'uB' }]);
@@ -77,16 +77,16 @@ test('a wrong invite code says so instead of opening a blank challenge', async (
 
 test('built-in challenges fill in the form, and stay editable', async ({ page, seed }) => {
   await seed({}, '/challenge-new');
-  await page.getByText('75-day discipline · Hard').click();
+  await page.getByRole('button', { name: /^75-day discipline/ }).click();
   await expect(page.getByPlaceholder('e.g. November lift club')).toHaveValue('75-day discipline');
   await expect(page.locator('text=/^• /')).toHaveCount(5);
   await expect(page.getByText('• Drink a gallon (3.8 L) of water')).toBeVisible();
-  await expect(page.locator('input[inputmode="numeric"]').first()).toHaveValue('75');
-  await page.getByText('30-day 10K steps · Easy').click();
+  await expect(page.getByText('How many days?')).toHaveCount(0); // 75 days is a preset length chip
+  await page.getByRole('button', { name: /^30-day 10K steps/ }).click();
   await expect(page.getByPlaceholder('e.g. November lift club')).toHaveValue('30-day 10K steps');
   await expect(page.locator('text=/^• /')).toHaveCount(3);
   await expect(page.getByText('Daily step goal')).toBeVisible();
-  await page.getByText('75-day balance · Medium').click();
+  await page.getByRole('button', { name: /^75-day balance/ }).click();
   await expect(page.locator('text=/^• /')).toHaveCount(4);
   await page.getByLabel('Remove Read 10 pages').click();
   await expect(page.locator('text=/^• /')).toHaveCount(3);

@@ -106,6 +106,18 @@ function fresh() {
       },
     ],
     accepted: [],
+    // friends feed: Bestie shared one workout; Kelly's own shares land here too
+    friendPosts: [
+      {
+        id: 501,
+        user_id: 'uB',
+        workout_id: 'wb1',
+        payload: { title: 'Leg day', duration_min: 52, sets: 14, exercises: ['Hip Thrust', 'Romanian Deadlift'] },
+        created_at: '2026-12-10T18:00:00.000Z',
+        who: { id: 'uB', username: 'bestie', display_name: 'Bestie' },
+        friend_likes: [],
+      },
+    ],
     friendships: [
       {
         requester: 'uA',
@@ -313,6 +325,26 @@ http
         db.accepted.push(body.p_challenge);
         db.myInvites = db.myInvites.filter((i) => i.challenge_id !== body.p_challenge);
         return send(200, body.p_challenge);
+      }
+      if (table === 'friend_posts') {
+        if (req.method === 'POST') {
+          for (const r of Array.isArray(body) ? body : [body]) {
+            db.friendPosts = db.friendPosts.filter((x) => !(x.user_id === r.user_id && x.workout_id === r.workout_id));
+            db.friendPosts.unshift({ id: 600 + db.friendPosts.length, created_at: new Date().toISOString(), friend_likes: [], ...r });
+          }
+          return send(201);
+        }
+        if (req.method === 'DELETE') {
+          db.friendPosts = db.friendPosts.filter((x) => x.workout_id !== eq('workout_id'));
+          return send(204);
+        }
+        return send(200, db.friendPosts);
+      }
+      if (table === 'friend_likes') {
+        const post = db.friendPosts.find((x) => String(x.id) === (req.method === 'POST' ? String(first(body).post_id) : eq('post_id')));
+        if (post && req.method === 'POST') post.friend_likes.push({ user_id: first(body).user_id });
+        if (post && req.method === 'DELETE') post.friend_likes = post.friend_likes.filter((l) => l.user_id !== eq('user_id'));
+        return send(201);
       }
       if (['daily_steps', 'activity', 'friendships', 'push_subscriptions', 'challenge_members', 'reactions'].includes(table)) {
         return req.method === 'GET' ? send(200, []) : send(201);

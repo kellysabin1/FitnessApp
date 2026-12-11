@@ -8,10 +8,12 @@ import { askCoach, generatePlan } from '@/src/coach';
 import { rememberThis } from '@/src/coachMemoryStore';
 import { hasConsent } from '@/src/consent';
 import { CoachConsentBody } from '@/src/components/CoachGate';
-import { CoachDisclaimer, CoachKnows } from '@/src/components/CoachSafety';
+import { CoachDisclaimer } from '@/src/components/CoachSafety';
 import { Dictate } from '@/src/components/VoiceButton';
 import { appendDictation } from '@/src/voice';
-import { useStore } from '@/src/store';
+import { type CoachPlan, useStore, type Workout } from '@/src/store';
+import { daysLeftInWeek } from '@/src/stats';
+import { plannedMinutes } from '@/src/starters';
 import { exerciseLabel, saveToCoachFolder, startPlannedWorkout, toPlanned } from '@/src/splits';
 import { checkCoachAccess, type CoachAccess, isCoachConfigured, usesAccountForCoach } from '@/src/api';
 import { router, useFocusEffect } from 'expo-router';
@@ -19,12 +21,12 @@ import { colors, fonts, gradients, radius, space } from '@/src/theme';
 import { TopBar } from '@/src/components/ProfileAvatar';
 
 const PROMPTS = [
-  'Help me set a target for my goals',
-  'What should I train today based on my recovery?',
-  'Suggest 3 new exercises to rotate in',
-  'Am I progressing on my lifts?',
-  'Should I raise my step goal?',
-  'Build me a 4-day split for my goals',
+  { label: 'Am I progressing?', ask: 'Am I progressing on my lifts?' },
+  { label: 'What should I train today?', ask: 'What should I train today based on my recovery?' },
+  { label: 'Build me a split', ask: 'Build me a split for my goals' },
+  { label: 'New exercises', ask: 'Suggest 3 new exercises to rotate in' },
+  { label: 'Set a target', ask: 'Help me set a target for my goals' },
+  { label: 'Raise my step goal?', ask: 'Should I raise my step goal?' },
 ];
 
 export default function Coach() {
@@ -35,6 +37,7 @@ export default function Coach() {
   const [sending, setSending] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showPlan, setShowPlan] = useState(false);
   const [savedRecs, setSavedRecs] = useState<string[]>([]);
   const [access, setAccess] = useState<CoachAccess | 'checking'>('checking');
   const signedIn = usesAccountForCoach();
@@ -94,6 +97,9 @@ export default function Coach() {
     if (s.coachStatus === 'unauthorized') return <CoachNotSetUp insetTop={insets.top} variant="wrong_password" />;
   }
 
+  const week = plan ? planWeek(plan, s.workouts) : null;
+  const notes = (s.profile.notes ?? '').trim();
+
   return (
     <LinearGradient colors={gradients.screen} style={{ flex: 1 }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
@@ -104,130 +110,176 @@ export default function Coach() {
           showsVerticalScrollIndicator={false}
         >
           <TopBar>
-            <Eyebrow>Your coach</Eyebrow>
+            <Eyebrow>Coach</Eyebrow>
           </TopBar>
           <Display style={{ marginTop: space(2) }}>
-            Trainer in <Italic>your pocket.</Italic>
+            Your coach, in <Italic>your pocket.</Italic>
           </Display>
-          <CoachDisclaimer style={{ marginTop: space(3) }} />
 
-          {/* What it plans around: equipment and injuries, visible and editable */}
-          <View style={{ marginTop: space(4) }}>
-            <CoachKnows />
-          </View>
-
-          {/* Plan */}
-          <Card style={{ marginTop: space(6) }}>
+          {/* This week: the plan as an ordered checklist, not tied to weekdays */}
+          <Card tone="bone" style={{ marginTop: space(6), gap: space(3) }}>
             <Row style={{ justifyContent: 'space-between' }}>
-              <Row gap={2}>
-                <Icon name="sparkles" size={15} color={colors.latte} />
-                <Eyebrow color={colors.latte}>This week’s plan</Eyebrow>
-              </Row>
+              <Text style={styles.weekTitle}>{week ? `This week · ${week.done} of ${week.items.length} done` : 'This week'}</Text>
               {plan ? (
-                <Text style={styles.small}>
-                  {new Date(plan.generatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                </Text>
+                <Pressable onPress={() => setShowPlan((v) => !v)} hitSlop={10} accessibilityRole="button">
+                  <Text style={styles.weekEdit}>{showPlan ? 'Close' : 'Edit'}</Text>
+                </Pressable>
               ) : null}
             </Row>
-            {plan ? (
-              <View style={{ gap: space(3), marginTop: space(3) }}>
-                <H2>{plan.headline}</H2>
-                <Body muted>{plan.focus}</Body>
-
-                <View style={styles.stepBox}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.small}>Suggested step goal</Text>
-                    <Text style={styles.stepNum}>{plan.stepGoal.toLocaleString()}</Text>
-                  </View>
-                  {plan.stepGoal !== s.profile.stepGoal ? (
-                    <Button small title="Use it" variant="secondary" onPress={() => s.updateProfile({ stepGoal: plan.stepGoal })} />
+            {week ? (
+              <>
+                <Row gap={2} style={{ alignItems: 'flex-start' }}>
+                  {week.items.map((it, i) => (
+                    <View key={i} style={{ flex: 1, alignItems: 'center', gap: space(1) }}>
+                      <View
+                        accessibilityLabel={`${it.title}, ${it.done ? 'done' : i === week.next ? 'up next' : 'to do'}`}
+                        style={[styles.box, it.done ? styles.boxDone : i === week.next ? styles.boxNext : styles.boxTodo]}
+                      >
+                        {it.done ? (
+                          <Icon name="checkmark" size={16} color={colors.latte} />
+                        ) : i === week.next ? (
+                          <Text style={styles.boxNextText}>Next</Text>
+                        ) : null}
+                      </View>
+                      <Text style={styles.boxLabel} numberOfLines={1}>
+                        {shortTitle(it.title)}
+                      </Text>
+                    </View>
+                  ))}
+                </Row>
+                <Text style={styles.weekLine}>
+                  {week.next >= 0 ? (
+                    <>
+                      <Text style={{ fontFamily: fonts.bodyBold }}>
+                        Up next: {week.items[week.next].title},{' '}
+                        {plannedMinutes(week.items[week.next].title, week.items[week.next].exercises.length, s.workouts)} min.
+                      </Text>{' '}
+                      {firstSentence(plan!.recovery)} {weekLeftLine(week.items.length - week.done, daysLeftInWeek())}
+                    </>
                   ) : (
-                    <Text style={[styles.small, { color: colors.latte }]}>Active ✓</Text>
+                    <Text style={{ fontFamily: fonts.bodyBold }}>All {week.items.length} done this week.</Text>
                   )}
-                </View>
+                </Text>
+                {week.next >= 0 && week.items[week.next].exercises.length ? (
+                  <Button
+                    variant="accent"
+                    title={`Start ${week.items[week.next].title}`}
+                    icon="play"
+                    onPress={() => {
+                      const r = week.items[week.next];
+                      router.push(`/workout/${startPlannedWorkout(r.title, r.exercises.map(toPlanned))}`);
+                    }}
+                  />
+                ) : null}
+              </>
+            ) : (
+              <Body muted>Your coach reads your goals, workouts, steps, sleep and recovery to build your week.</Body>
+            )}
+            {!plan ? <Button title="Build my plan" icon="sparkles" loading={planning} onPress={refreshPlan} /> : null}
+          </Card>
 
-                {plan.recommendations.map((r, i) => (
-                  <View key={i} style={styles.rec}>
-                    <Text style={styles.recTitle}>{r.title}</Text>
-                    <Text style={styles.recWhy}>{r.why}</Text>
-                    {r.exercises.length ? (
-                      <>
-                        <Text style={styles.recEx}>{r.exercises.map(exerciseLabel).join(' · ')}</Text>
-                        <Row gap={2} style={{ marginTop: space(2) }}>
-                          <Button
-                            small
-                            title="Start"
-                            icon="play"
-                            onPress={() => router.push(`/workout/${startPlannedWorkout(r.title, r.exercises.map(toPlanned))}`)}
-                          />
-                          <Button
-                            small
-                            variant="secondary"
-                            title={savedRecs.includes(r.title) ? 'Saved ✓' : 'Save to my workouts'}
-                            disabled={savedRecs.includes(r.title)}
-                            onPress={() => {
-                              saveToCoachFolder(r.title, r.exercises.map(toPlanned));
-                              setSavedRecs((x) => [...x, r.title]);
-                            }}
-                          />
-                        </Row>
-                      </>
-                    ) : null}
-                  </View>
-                ))}
-                {plan.suggestedTargets?.length ? (
-                  <View style={styles.rec}>
-                    <Text style={styles.recTitle}>Suggested targets</Text>
-                    {plan.suggestedTargets.map((t, k) => (
-                      <View key={k} style={{ marginTop: space(2), gap: space(1) }}>
-                        <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.cream }}>
-                          {t.title} · {t.weeks} week{t.weeks === 1 ? '' : 's'}
-                        </Text>
-                        <Text style={styles.recWhy}>{t.why}</Text>
+          {plan && showPlan ? (
+            <Card style={{ marginTop: space(3), gap: space(3) }}>
+              <H2>{plan.headline}</H2>
+              <Body muted>{plan.focus}</Body>
+              <View style={styles.stepBox}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.small}>Suggested step goal</Text>
+                  <Text style={styles.stepNum}>{plan.stepGoal.toLocaleString()}</Text>
+                </View>
+                {plan.stepGoal !== s.profile.stepGoal ? (
+                  <Button small title="Use it" variant="secondary" onPress={() => s.updateProfile({ stepGoal: plan.stepGoal })} />
+                ) : (
+                  <Text style={[styles.small, { color: colors.latte }]}>Active ✓</Text>
+                )}
+              </View>
+              {plan.recommendations.map((r, i) => (
+                <View key={i} style={styles.rec}>
+                  <Text style={styles.recTitle}>
+                    {i + 1}. {r.title}
+                  </Text>
+                  <Text style={styles.recWhy}>{r.why}</Text>
+                  {r.exercises.length ? (
+                    <>
+                      <Text style={styles.recEx}>{r.exercises.map(exerciseLabel).join(' · ')}</Text>
+                      <Row gap={2} style={{ marginTop: space(2) }}>
+                        <Button
+                          small
+                          title="Start"
+                          icon="play"
+                          onPress={() => router.push(`/workout/${startPlannedWorkout(r.title, r.exercises.map(toPlanned))}`)}
+                        />
                         <Button
                           small
                           variant="secondary"
-                          icon="flag-outline"
-                          title="Add target"
-                          onPress={() =>
-                            router.push({
-                              pathname: '/target-new',
-                              params: {
-                                kind: t.kind,
-                                title: t.title,
-                                exercise: t.exercise ?? '',
-                                value: String(t.target_value),
-                                weeks: String(t.weeks),
-                              },
-                            })
-                          }
+                          title={savedRecs.includes(r.title) ? 'Saved ✓' : 'Save to my workouts'}
+                          disabled={savedRecs.includes(r.title)}
+                          onPress={() => {
+                            saveToCoachFolder(r.title, r.exercises.map(toPlanned));
+                            setSavedRecs((x) => [...x, r.title]);
+                          }}
                         />
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-                <View style={styles.rec}>
-                  <Text style={styles.recTitle}>Recovery</Text>
-                  <Text style={styles.recWhy}>{plan.recovery}</Text>
+                      </Row>
+                    </>
+                  ) : null}
                 </View>
+              ))}
+              {plan.suggestedTargets?.length ? (
+                <View style={styles.rec}>
+                  <Text style={styles.recTitle}>Suggested targets</Text>
+                  {plan.suggestedTargets.map((t, k) => (
+                    <View key={k} style={{ marginTop: space(2), gap: space(1) }}>
+                      <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.cream }}>
+                        {t.title} · {t.weeks} week{t.weeks === 1 ? '' : 's'}
+                      </Text>
+                      <Text style={styles.recWhy}>{t.why}</Text>
+                      <Button
+                        small
+                        variant="secondary"
+                        icon="flag-outline"
+                        title="Add target"
+                        onPress={() =>
+                          router.push({
+                            pathname: '/target-new',
+                            params: {
+                              kind: t.kind,
+                              title: t.title,
+                              exercise: t.exercise ?? '',
+                              value: String(t.target_value),
+                              weeks: String(t.weeks),
+                            },
+                          })
+                        }
+                      />
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+              <Button title="Refresh plan" icon="sparkles" variant="secondary" loading={planning} onPress={refreshPlan} />
+            </Card>
+          ) : null}
+
+          {/* Safety, tied to what's in the profile */}
+          <Card style={{ marginTop: space(3) }} onPress={() => router.push('/you')}>
+            <Row gap={3} style={{ alignItems: 'flex-start' }}>
+              <View style={{ marginTop: 3 }}>
+                <Icon name="sparkles" size={14} color={colors.brass} />
               </View>
-            ) : (
-              <Body muted style={{ marginTop: space(3) }}>
-                Your coach reads your goals, workouts, weigh-ins, steps, sleep and readiness to build a plan just for you.
-              </Body>
-            )}
-            <Button
-              title={plan ? 'Refresh plan' : 'Build my plan'}
-              icon="sparkles"
-              loading={planning}
-              style={{ marginTop: space(5) }}
-              onPress={refreshPlan}
-            />
+              <Text style={styles.safety}>
+                {notes ? (
+                  <>
+                    You noted <Text style={{ fontFamily: fonts.bodyBold, color: colors.cream }}>{notes}</Text>. Your coach plans around it.
+                    If anything hurts, check with your doctor before pushing through.
+                  </>
+                ) : (
+                  'No injuries or limits noted. Add any so your coach plans around them.'
+                )}
+              </Text>
+            </Row>
           </Card>
 
           {/* Chat */}
-          <Row style={{ justifyContent: 'space-between', marginTop: space(8), marginBottom: space(3) }}>
-            <H2>Ask anything</H2>
+          <Row style={{ justifyContent: 'flex-end', marginTop: space(5), marginBottom: space(3) }}>
             <Row gap={4}>
               <Pressable onPress={() => router.push('/coach-memory')} hitSlop={10} accessibilityRole="link">
                 <Text style={[styles.small, { color: colors.latte }]}>
@@ -242,94 +294,141 @@ export default function Coach() {
             </Row>
           </Row>
 
-          {s.coach.length === 0 ? (
-            <View style={{ gap: space(2) }}>
-              {PROMPTS.map((p) => (
-                <Pressable
-                  key={p}
-                  onPress={() => {
-                    tap();
-                    send(p);
-                  }}
-                  style={styles.prompt}
-                >
-                  <Text style={styles.promptText}>{p}</Text>
-                  <Icon name="arrow-forward" size={14} color={colors.textFaint} />
-                </Pressable>
-              ))}
-            </View>
-          ) : (
-            <View style={{ gap: space(3) }}>
-              {s.coach.map((m) => (
-                <View key={m.id} style={{ gap: space(2) }}>
-                  <View style={[styles.bubble, m.role === 'user' ? styles.user : styles.assistant]}>
-                    <Text style={[styles.bubbleText, m.role === 'user' && { color: colors.cream }]}>{m.text}</Text>
+          <View style={{ gap: space(3) }}>
+            {s.coach.map((m) => (
+              <View key={m.id} style={{ gap: space(2) }}>
+                <View style={[styles.bubble, m.role === 'user' ? styles.user : styles.assistant]}>
+                  <Text style={[styles.bubbleText, m.role === 'user' && { color: colors.onBone }]}>{m.text}</Text>
+                </View>
+                {m.remember?.map((r) => (
+                  <View key={r} style={styles.remember}>
+                    <Text style={styles.rememberText}>
+                      Remember this? <Text style={{ color: colors.cream }}>“{r}”</Text>
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Save"
+                      hitSlop={8}
+                      onPress={() => {
+                        const err = rememberThis(r, 'chat');
+                        if (err) setError(err);
+                        useStore.getState().dismissSuggestion(m.id, r);
+                      }}
+                    >
+                      <Text style={styles.rememberSave}>Save</Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Not now"
+                      hitSlop={8}
+                      onPress={() => useStore.getState().dismissSuggestion(m.id, r)}
+                    >
+                      <Text style={styles.rememberNo}>Not now</Text>
+                    </Pressable>
                   </View>
-                  {m.remember?.map((r) => (
-                    <View key={r} style={styles.remember}>
-                      <Row gap={2}>
-                        <Icon name="bookmark-outline" size={14} color={colors.latte} />
-                        <Text style={[styles.small, { color: colors.latte }]}>Remember this?</Text>
-                      </Row>
-                      <Text style={styles.rememberText}>{r}</Text>
-                      <Row gap={2}>
-                        <Button
-                          small
-                          title="Save"
-                          onPress={() => {
-                            const err = rememberThis(r);
-                            if (err) setError(err);
-                            useStore.getState().dismissSuggestion(m.id, r);
-                          }}
-                        />
-                        <Button small variant="ghost" title="Not now" onPress={() => useStore.getState().dismissSuggestion(m.id, r)} />
-                      </Row>
-                    </View>
-                  ))}
-                </View>
-              ))}
-              {sending ? (
-                <View style={[styles.bubble, styles.assistant, { flexDirection: 'row', gap: 8, alignItems: 'center' }]}>
-                  <ActivityIndicator color={colors.latte} size="small" />
-                  <Text style={styles.small}>Thinking…</Text>
-                </View>
-              ) : null}
-            </View>
-          )}
+                ))}
+              </View>
+            ))}
+            {sending ? (
+              <View style={[styles.bubble, styles.assistant, { flexDirection: 'row', gap: 8, alignItems: 'center' }]}>
+                <ActivityIndicator color={colors.latte} size="small" />
+                <Text style={styles.small}>Thinking…</Text>
+              </View>
+            ) : null}
+          </View>
 
           {error ? (
             <Card style={{ marginTop: space(4), borderColor: 'rgba(196,106,94,0.4)' }}>
               <Body style={{ color: colors.sand, fontSize: 14 }}>{error}</Body>
             </Card>
           ) : null}
+          <CoachDisclaimer style={{ marginTop: space(5) }} />
         </ScrollView>
 
-        {/* Composer */}
-        <View style={[styles.composer, { marginBottom: Platform.OS === 'ios' ? 92 : 72 }]}>
-          <TextInput
-            value={text}
-            onChangeText={setText}
-            placeholder="Message your coach…"
-            placeholderTextColor={colors.textFaint}
-            style={styles.input}
-            multiline={Platform.OS !== 'web'}
-            onSubmitEditing={() => send(text)}
-            blurOnSubmit={false}
-          />
-          <Dictate onText={(spoken) => setText((t) => appendDictation(t, spoken))} label="a message" />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Send message"
-            onPress={() => send(text)}
-            disabled={!text.trim() || sending}
-            style={[styles.send, (!text.trim() || sending) && { opacity: 0.4 }]}
+        <View style={{ marginBottom: Platform.OS === 'ios' ? 92 : 72 }}>
+          {/* Quick asks */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ gap: space(2), paddingHorizontal: space(4), paddingBottom: space(2) }}
           >
-            <Icon name="arrow-up" size={18} color={colors.bg} />
-          </Pressable>
+            {PROMPTS.map((p) => (
+              <Pressable
+                key={p.label}
+                accessibilityRole="button"
+                accessibilityHint={p.ask}
+                disabled={sending}
+                onPress={() => {
+                  tap();
+                  send(p.ask);
+                }}
+                style={styles.chip}
+              >
+                <Text style={styles.chipText}>{p.label}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+
+          {/* Composer */}
+          <View style={styles.composer}>
+            <TextInput
+              value={text}
+              onChangeText={setText}
+              placeholder="Message your coach…"
+              placeholderTextColor={colors.textFaint}
+              style={styles.input}
+              multiline={Platform.OS !== 'web'}
+              onSubmitEditing={() => send(text)}
+              blurOnSubmit={false}
+            />
+            <Dictate onText={(spoken) => setText((t) => appendDictation(t, spoken))} label="a message" />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Send message"
+              onPress={() => send(text)}
+              disabled={!text.trim() || sending}
+              style={[styles.send, (!text.trim() || sending) && { opacity: 0.4 }]}
+            >
+              <Icon name="arrow-up" size={18} color={colors.cream} />
+            </Pressable>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </LinearGradient>
   );
+}
+
+type PlanItem = CoachPlan['recommendations'][number] & { done: boolean };
+
+/** The week's plan as an ordered checklist: each workout is done once a finished workout this week has its name. */
+function planWeek(plan: CoachPlan, workouts: Workout[], now = new Date()) {
+  const start = new Date(now);
+  start.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+  start.setHours(0, 0, 0, 0);
+  const titles = workouts.filter((w) => w.finishedAt && new Date(w.startedAt) >= start).map((w) => w.title.trim().toLowerCase());
+  const items: PlanItem[] = plan.recommendations.map((r) => {
+    const i = titles.indexOf(r.title.trim().toLowerCase());
+    if (i >= 0) titles.splice(i, 1);
+    return { ...r, done: i >= 0 };
+  });
+  return { items, done: items.filter((x) => x.done).length, next: items.findIndex((x) => !x.done) };
+}
+
+function shortTitle(t: string) {
+  return t.split(/[,:&·(-]/)[0].trim();
+}
+
+function firstSentence(t: string) {
+  const m = t.trim().match(/^.*?[.!?](\s|$)/);
+  return (m ? m[0] : t).trim();
+}
+
+function weekLeftLine(toGo: number, daysLeft: number) {
+  const d = `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`;
+  if (toGo > daysLeft) return `${toGo} to go and only ${d}, so double up where you can.`;
+  if (toGo === 1) return `${d} to finish it.`;
+  return `${d} to finish all ${toGo}.`;
 }
 
 type Locked = 'signed_out' | 'session_expired' | 'no_access' | 'wrong_password';
@@ -450,19 +549,30 @@ const styles = StyleSheet.create({
   },
   promptText: { fontFamily: fonts.body, fontSize: 14, color: colors.text, flex: 1, marginRight: space(2) },
   bubble: { padding: space(4), borderRadius: radius.lg, maxWidth: '88%' },
-  user: { alignSelf: 'flex-end', backgroundColor: colors.burgundy, borderBottomRightRadius: 6 },
+  user: { alignSelf: 'flex-end', backgroundColor: colors.latte, borderBottomRightRadius: 6 },
   assistant: { alignSelf: 'flex-start', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderBottomLeftRadius: 6 },
-  remember: {
-    alignSelf: 'flex-start',
-    maxWidth: '88%',
-    gap: space(2),
-    padding: space(3),
-    borderRadius: radius.md,
+  remember: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space(3), paddingHorizontal: space(1) },
+  rememberText: { fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.textMuted, flexShrink: 1 },
+  rememberSave: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.cream, textDecorationLine: 'underline' },
+  rememberNo: { fontFamily: fonts.body, fontSize: 13, color: colors.textFaint },
+  weekTitle: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onBone },
+  weekEdit: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.onBoneMuted },
+  weekLine: { fontFamily: fonts.body, fontSize: 14, lineHeight: 21, color: colors.onBone },
+  box: { alignSelf: 'stretch', height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  boxDone: { backgroundColor: colors.card },
+  boxNext: { backgroundColor: colors.burgundy },
+  boxTodo: { borderWidth: 1.5, borderColor: 'rgba(111,95,77,0.45)' },
+  boxNextText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.cream },
+  boxLabel: { fontFamily: fonts.body, fontSize: 12, color: colors.onBoneMuted },
+  safety: { flex: 1, fontFamily: fonts.body, fontSize: 14, lineHeight: 21, color: colors.textMuted },
+  chip: {
+    paddingHorizontal: space(4),
+    paddingVertical: space(2),
+    borderRadius: 999,
     borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.line,
+    borderColor: 'rgba(232,224,210,0.28)',
   },
-  rememberText: { fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 20, color: colors.cream },
+  chipText: { fontFamily: fonts.body, fontSize: 13, color: colors.text },
   bubbleText: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: colors.text },
   composer: {
     flexDirection: 'row',
@@ -485,5 +595,5 @@ const styles = StyleSheet.create({
     paddingVertical: space(2.5),
     outlineStyle: 'none' as never,
   },
-  send: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.latte, alignItems: 'center', justifyContent: 'center' },
+  send: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.burgundy, alignItems: 'center', justifyContent: 'center' },
 });

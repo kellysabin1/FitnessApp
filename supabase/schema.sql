@@ -930,3 +930,54 @@ begin
 end $$;
 revoke all on function public.get_shared_split(text) from public, anon;
 grant execute on function public.get_shared_split(text) to authenticated;
+
+-- ───────────────────────── v13: friends feed (opt-in per workout) ─────────────────────────
+-- A workout shows to friends only when its owner switches on "Share with friends" for it (off by
+-- default). Only a summary is posted: title, length, sets and exercise names. Body stats are never
+-- part of a post. Accepted friends can read posts and like them; nobody else can.
+create table if not exists public.friend_posts (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  workout_id text not null,
+  payload jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  unique (user_id, workout_id),
+  -- only these summary fields, so nothing else (e.g. weight) can ride along
+  check (payload - array['title', 'duration_min', 'sets', 'exercises', 'logged'] = '{}'::jsonb)
+);
+create index if not exists friend_posts_recent on public.friend_posts (created_at desc);
+alter table public.friend_posts enable row level security;
+
+drop policy if exists "friends read posts" on public.friend_posts;
+create policy "friends read posts" on public.friend_posts
+  for select to authenticated using (user_id = auth.uid() or public.are_friends(auth.uid(), user_id));
+drop policy if exists "post own workouts" on public.friend_posts;
+create policy "post own workouts" on public.friend_posts
+  for insert to authenticated with check (user_id = auth.uid());
+drop policy if exists "delete own friend posts" on public.friend_posts;
+create policy "delete own friend posts" on public.friend_posts
+  for delete to authenticated using (user_id = auth.uid());
+
+create or replace function public.can_see_friend_post(p bigint) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from friend_posts fp where fp.id = p and (fp.user_id = auth.uid() or are_friends(auth.uid(), fp.user_id))
+  );
+$$;
+
+create table if not exists public.friend_likes (
+  post_id bigint not null references public.friend_posts (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (post_id, user_id)
+);
+alter table public.friend_likes enable row level security;
+drop policy if exists "see likes on visible posts" on public.friend_likes;
+create policy "see likes on visible posts" on public.friend_likes
+  for select to authenticated using (public.can_see_friend_post(post_id));
+drop policy if exists "like visible posts" on public.friend_likes;
+create policy "like visible posts" on public.friend_likes
+  for insert to authenticated with check (user_id = auth.uid() and public.can_see_friend_post(post_id));
+drop policy if exists "unlike" on public.friend_likes;
+create policy "unlike" on public.friend_likes
+  for delete to authenticated using (user_id = auth.uid());

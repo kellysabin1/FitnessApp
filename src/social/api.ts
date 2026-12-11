@@ -693,6 +693,65 @@ export async function removeWorkoutPosts(workoutId: string) {
   const me = useStore.getState().account?.userId;
   if (!c || !me) return;
   await c.from('activity').delete().eq('user_id', me).eq('kind', 'workout').eq('payload->>workout_id', workoutId);
+  await c.from('friend_posts').delete().eq('user_id', me).eq('workout_id', workoutId);
+}
+
+// ─────────────── Friends feed (opt-in per workout) ───────────────
+
+export interface FriendPost {
+  id: number;
+  user_id: string;
+  workout_id: string;
+  payload: { title?: string; duration_min?: number; sets?: number; exercises?: string[]; logged?: boolean };
+  created_at: string;
+  who: Profile | null;
+  friend_likes: { user_id: string }[];
+}
+
+/**
+ * Post a summary of a workout to friends, or take it down. Only when its owner switched on "Share with
+ * friends" for that workout. Title, length, sets and exercise names only: never weights or body stats.
+ */
+export async function syncFriendPost(w: Workout) {
+  const c = sb();
+  const me = useStore.getState().account?.userId;
+  if (!c || !me) return;
+  if (!w.shareWithFriends || !w.finishedAt || setsDone(w) === 0) {
+    await c.from('friend_posts').delete().eq('user_id', me).eq('workout_id', w.id);
+    return;
+  }
+  const payload = {
+    title: w.title,
+    duration_min: workoutDurationMin(w),
+    sets: setsDone(w),
+    exercises: w.exercises.filter((e) => e.sets.some((x) => x.done)).map((e) => e.name),
+    logged: !!w.logged,
+  };
+  const { error } = await c.from('friend_posts').upsert({ user_id: me, workout_id: w.id, payload }, { onConflict: 'user_id,workout_id' });
+  if (error) throw new Error(friendly(error));
+}
+
+/** Workouts your friends chose to share (and your own shared ones), newest first. */
+export async function friendFeed(): Promise<FriendPost[]> {
+  const { data, error } = await requireSb()
+    .from('friend_posts')
+    .select(
+      'id, user_id, workout_id, payload, created_at, who:profiles!friend_posts_user_id_fkey(id, username, display_name), friend_likes(user_id)',
+    )
+    .order('created_at', { ascending: false })
+    .limit(30);
+  if (error) throw new Error(friendly(error));
+  return (data as unknown as FriendPost[]) ?? [];
+}
+
+export async function toggleLike(post: FriendPost) {
+  const me = useStore.getState().account!.userId;
+  const c = requireSb();
+  const liked = post.friend_likes.some((l) => l.user_id === me);
+  const { error } = liked
+    ? await c.from('friend_likes').delete().eq('post_id', post.id).eq('user_id', me)
+    : await c.from('friend_likes').insert({ post_id: post.id, user_id: me });
+  if (error) throw new Error(friendly(error));
 }
 
 /** A friendly poke ("time to move!") to one member, or the whole group. */

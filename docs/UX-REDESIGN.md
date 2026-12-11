@@ -61,20 +61,23 @@ Tick items off as they ship. Phases are shipped as separate PRs.
 
 ## Phase 4 — Friends, challenges, coach
 
-- [ ] Friends: burgundy challenge card (members, leader); bone invite-link card (Copy link,
+- [x] Friends: burgundy challenge card (members, leader); bone invite-link card (Copy link,
       Messages, Instagram); Activity feed of shared workouts with outline-heart like (never
       “Cheer”). Feed only shows workouts a friend chose to share.
-- [ ] Add friends: invite link, search by name or @username, contacts on rep., challenge code row.
-- [ ] Challenge page: burgundy header with 75-day progress bar, Invite link, today's goals
+      Built as Share link (share sheet) + Messages; the share sheet covers Instagram. Needs schema
+      v13 (`friend_posts`, `friend_likes`) applied to the live Supabase project.
+- [x] Add friends: invite link, search by name or @username, challenge code row. Contacts on rep. is deferred: it
+      needs a native contacts module, which can't ship over the air.
+- [x] Challenge page: burgundy header with 75-day progress bar, Invite link, today's goals
       checklist inside the header; bone leaderboard with per-person stat line, tap row for points
       breakdown (Workouts / Steps / Streaks / Daily tasks / Total), “what moves you up” line;
       Nudge as a text link (no emoji); Scoring behind info icon.
-- [ ] New challenge (from Train): built-in cards, Just me / With friends, Name, What counts,
+- [x] New challenge (from Train): built-in cards, Just me / With friends, Name, What counts,
       Length, Points for, bone summary with dates/points, raspberry “Create & invite friends”.
-- [ ] Coach: bone weekly checklist (workouts in order, not days, “3 days left to finish all 4”),
+- [x] Coach: bone weekly checklist (workouts in order, not days, “3 days left to finish all 4”),
       injury safety note, chat on main screen with inline “Remember this?”, quick-ask chips,
       raspberry send.
-- [ ] Coach memory: bone add box; notes grouped Body / Schedule / Likes & dislikes with source.
+- [x] Coach memory: bone add box; notes grouped Body / Schedule / Likes & dislikes with source.
 
 ## Phase 5 — Profile, onboarding, sign-up, settings
 

@@ -1,6 +1,6 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Platform, Pressable, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Body, Button, Card, Divider, Empty, Eyebrow, H2, Icon, Row, Screen, SectionHeader, tap } from '@/src/components/ui';
 import {
   type Challenge,
@@ -81,6 +81,23 @@ export default function ChallengeScreen() {
   const memberIds = new Set(board.map((r) => r.user_id));
   const mySteps = healthForDate(health, today).steps;
   const invitable = friends.filter((f) => !memberIds.has(f.id));
+  // what gets you to the next place up
+  const myIdx = board.findIndex((r) => r.user_id === me);
+  const ahead = myIdx > 0 ? board[myIdx - 1] : undefined;
+  const gap = ahead ? ahead.points - board[myIdx].points : 0;
+  const moveUp = !running
+    ? ''
+    : myIdx === 0 && board.length > 1
+      ? `You’re in first by ${board[0].points - board[1].points} points. Keep logging to stay there.`
+      : ahead
+        ? `${gap} point${gap === 1 ? '' : 's'} behind ${ahead.display_name || ahead.username}. ${
+            c.score_workouts
+              ? `${Math.max(1, Math.ceil((gap + 1) / 10))} workout${Math.ceil((gap + 1) / 10) > 1 ? 's' : ''}${c.score_steps ? ' and your step goal' : ''} moves you up.`
+              : c.score_steps
+                ? 'Hit your step goal every day to move up.'
+                : 'Tick off today’s goals to move up.'
+          }`
+        : '';
 
   const donePlan = (title: string) =>
     workouts.some(
@@ -99,7 +116,7 @@ export default function ChallengeScreen() {
 
   const invite = async () => {
     const r = await shareInvite(c.invite_code, c.name);
-    if (r === 'copied') setToast('Invite copied — paste it in a text ✨');
+    if (r === 'copied') setToast('Invite link copied');
   };
 
   const openAdd = async () => {
@@ -114,12 +131,12 @@ export default function ChallengeScreen() {
     try {
       const aid = await nudge(c.id, to);
       notifyActivity([aid]);
-      setToast(to ? 'Nudge sent 👋' : 'Nudged the whole group 👋');
+      setToast(to ? 'Nudge sent' : 'Nudged the whole group');
       load();
     } catch (e) {
       const msg = (e as Error).message;
       // the database allows one nudge per person (or one for the group) an hour
-      setErr(/row-level security/i.test(msg) ? 'Already nudged in the last hour — give them a moment 👋' : msg);
+      setErr(/row-level security/i.test(msg) ? 'Already nudged in the last hour. Give them a moment.' : msg);
     }
   };
 
@@ -158,34 +175,28 @@ export default function ChallengeScreen() {
     <>
       <Stack.Screen options={{ title: '' }} />
       <Screen padTop={false}>
-        <Eyebrow>{status}</Eyebrow>
-        <H2 style={{ fontSize: 34, marginTop: space(1) }}>{c.name}</H2>
-        <Body muted style={{ fontSize: 13 }}>
-          {c.mode === 'plan' ? 'Group plan challenge · only plan workouts count' : 'Any workout counts'}
-        </Body>
-        {c.description ? <Body style={{ fontSize: 15, marginTop: space(3) }}>{c.description}</Body> : null}
-        {toast ? <Body style={{ color: colors.latte, fontSize: 14, marginTop: space(2) }}>{toast}</Body> : null}
-        {err ? <Body style={{ color: colors.sand, fontSize: 14, marginTop: space(2) }}>{err}</Body> : null}
-
-        {/* Invite */}
-        <Card tone="burgundy" style={{ marginTop: space(5) }}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <View>
-              <Eyebrow color={colors.latte}>Invite code</Eyebrow>
-              <Text style={{ fontFamily: fonts.display, fontSize: 34, color: colors.cream, letterSpacing: 4 }}>{c.invite_code}</Text>
-            </View>
-            <Button small title="Share invite" icon="share-outline" onPress={invite} />
+        <Card tone="burgundy">
+          <Eyebrow color={colors.latte}>{running ? `${status} · ${totalDays - dayNum} to go` : status}</Eyebrow>
+          <H2 style={{ fontSize: 30, marginTop: space(1) }}>{c.name}</H2>
+          <View style={styles.track}>
+            <View style={[styles.bar, { width: `${Math.round(Math.min(1, Math.max(0, dayNum / totalDays)) * 100)}%` }]} />
+          </View>
+          <Row style={{ justifyContent: 'space-between', marginTop: space(2) }}>
+            <Text style={styles.muted}>{c.mode === 'plan' ? 'Only plan workouts count' : 'Any workout counts'}</Text>
+            <Row gap={4}>
+              <Pressable onPress={openAdd} hitSlop={8} accessibilityRole="button">
+                <Text style={styles.link}>{showAdd ? 'Hide friends' : '+ Invite a friend'}</Text>
+              </Pressable>
+              <Pressable onPress={invite} hitSlop={8} accessibilityRole="button" accessibilityLabel="Share invite link">
+                <Text style={styles.link}>Invite</Text>
+              </Pressable>
+            </Row>
           </Row>
-          <Pressable onPress={openAdd} style={{ marginTop: space(3) }} hitSlop={8}>
-            <Text style={{ fontFamily: fonts.bodyMedium, color: colors.latte, fontSize: 13 }}>
-              {showAdd ? 'Hide friends' : '+ Invite a friend'}
-            </Text>
-          </Pressable>
           {showAdd ? (
             <View style={{ marginTop: space(2) }}>
               {invitable.length === 0 ? (
                 <Body muted style={{ fontSize: 13 }}>
-                  All your friends are already in — or add friends from the Friends tab first.
+                  All your friends are already in. Add friends from the Friends tab first.
                 </Body>
               ) : (
                 <>
@@ -208,7 +219,7 @@ export default function ChallengeScreen() {
                                 inviteFriendToChallenge(c.id, f.id)
                                   .then(() => {
                                     setInvited((prev) => new Set(prev).add(f.id));
-                                    setToast(`Invite sent to ${f.display_name || '@' + f.username} ✨`);
+                                    setToast(`Invite sent to ${f.display_name || '@' + f.username}`);
                                     notifyInvite(c.id, f.id);
                                   })
                                   .catch((e) => setErr(e.message))
@@ -223,80 +234,109 @@ export default function ChallengeScreen() {
               )}
             </View>
           ) : null}
+          {c.tasks?.length && running ? (
+            <View
+              style={{
+                marginTop: space(4),
+                paddingTop: space(3),
+                borderTopWidth: 1,
+                borderTopColor: 'rgba(232,224,210,0.14)',
+                gap: space(2),
+              }}
+            >
+              <Row style={{ justifyContent: 'space-between' }}>
+                <Text style={[styles.muted, { color: colors.cream, fontFamily: fonts.bodyMedium }]}>Today’s goals</Text>
+                <Text style={styles.muted}>{`+${TASK_POINTS} pts each`}</Text>
+              </Row>
+              <DailyTasks
+                c={c}
+                compact
+                onChanged={() => {
+                  setTicks((n) => n + 1);
+                  load();
+                }}
+              />
+            </View>
+          ) : null}
         </Card>
+        {c.description ? <Body style={{ fontSize: 15, marginTop: space(3) }}>{c.description}</Body> : null}
+        {toast ? <Body style={{ color: colors.latte, fontSize: 14, marginTop: space(2) }}>{toast}</Body> : null}
+        {err ? <Body style={{ color: colors.sand, fontSize: 14, marginTop: space(2) }}>{err}</Body> : null}
 
         {/* Leaderboard */}
-        <Row style={{ justifyContent: 'space-between', marginTop: space(7), marginBottom: space(3) }}>
-          <Row gap={2}>
-            <H2>Leaderboard</H2>
-            <Pressable onPress={() => setShowRules((v) => !v)} hitSlop={10} accessibilityLabel="How scoring works">
-              <Icon name="information-circle-outline" size={20} color={colors.latte} />
-            </Pressable>
+        <Card tone="bone" style={{ marginTop: space(4), paddingHorizontal: space(4) }}>
+          <Row style={{ justifyContent: 'space-between', marginBottom: space(2) }}>
+            <Text style={styles.boneTitle}>Leaderboard</Text>
+            <Row gap={4}>
+              {running && board.length > 1 ? (
+                <Pressable onPress={() => poke()} hitSlop={10} accessibilityRole="button">
+                  <Text style={styles.boneLink}>Nudge everyone</Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                onPress={() => setShowRules((v) => !v)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="How scoring works"
+              >
+                <Row gap={1}>
+                  <Icon name="information-circle-outline" size={16} color={colors.onBoneMuted} />
+                  <Text style={styles.boneMuted}>Scoring</Text>
+                </Row>
+              </Pressable>
+            </Row>
           </Row>
-          {running && board.length > 1 ? (
-            <Pressable onPress={() => poke()} hitSlop={10}>
-              <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.latte }}>Nudge everyone</Text>
-            </Pressable>
-          ) : null}
-        </Row>
-        {showRules ? <ScoringRules c={c} /> : null}
-        <Card style={{ paddingVertical: space(2) }}>
-          {board.map((r, i) => (
-            <View key={r.user_id} style={{ paddingVertical: space(3), borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
-              <Row gap={3}>
-                <Text style={{ width: 22, fontFamily: fonts.display, fontSize: 22, color: i === 0 ? colors.brass : colors.textMuted }}>
-                  {i + 1}
-                </Text>
-                <View style={{ flex: 1 }}>
-                  <Person
-                    name={r.user_id === me ? `${r.display_name || r.username} (you)` : r.display_name}
-                    username={r.username}
-                    right={
-                      <Pressable
-                        onPress={() => setOpenRow((o) => (o === r.user_id ? null : r.user_id))}
-                        hitSlop={8}
-                        accessibilityLabel={`${r.points} points — show breakdown`}
-                        style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
-                      >
-                        <Text style={{ fontFamily: fonts.display, fontSize: 26, color: colors.cream }}>
-                          {r.points}
-                          <Text style={{ fontFamily: fonts.body, fontSize: 12, color: colors.textMuted }}> pts</Text>
-                        </Text>
-                        <Icon name={openRow === r.user_id ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textMuted} />
-                      </Pressable>
-                    }
-                  />
-                </View>
-              </Row>
-              {openRow === r.user_id ? <Breakdown r={r} c={c} /> : null}
-              <Row gap={2} style={{ marginTop: space(2), marginLeft: 22 + space(3), flexWrap: 'wrap' }}>
-                {c.score_workouts ? <Stat label={`${r.workouts} ${c.mode === 'plan' ? 'plan workouts' : 'workouts'}`} /> : null}
-                {c.score_steps ? <Stat label={`${Number(r.steps).toLocaleString()} steps`} /> : null}
-                {c.score_streaks ? <Stat label={`${r.current_streak}-day streak`} /> : null}
-                {c.mode !== 'plan' && c.score_plan && c.plan.length ? <Stat label={`${r.plan_done} plan`} /> : null}
-                {running && r.user_id !== me ? (
-                  <Pressable onPress={() => poke(r.user_id)} hitSlop={8}>
-                    <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.latte }}>Nudge 👋</Text>
-                  </Pressable>
-                ) : null}
-              </Row>
-            </View>
-          ))}
+          {showRules ? <ScoringRules c={c} /> : null}
+          {board.map((r, i) => {
+            const isMe = r.user_id === me;
+            const line = [
+              c.score_workouts ? `${r.workouts} ${c.mode === 'plan' ? 'plan workouts' : 'workouts'}` : '',
+              c.score_steps ? `${compactNum(Number(r.steps))} steps` : '',
+              c.score_streaks ? `${r.current_streak}-day streak` : '',
+            ]
+              .filter(Boolean)
+              .join(' · ');
+            return (
+              <View key={r.user_id} style={[styles.boardRow, isMe && styles.meRow]}>
+                <Pressable
+                  onPress={() => setOpenRow((o) => (o === r.user_id ? null : r.user_id))}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${r.points} points — show breakdown`}
+                >
+                  <Row gap={3}>
+                    <Text style={styles.rank}>{i + 1}</Text>
+                    <View style={styles.avatar}>
+                      <Text style={styles.avatarText}>{(r.display_name || r.username).slice(0, 1).toUpperCase()}</Text>
+                    </View>
+                    <Text style={styles.name} numberOfLines={1}>
+                      {isMe ? 'You' : r.display_name || r.username}
+                    </Text>
+                    <Text style={styles.pts}>{`${r.points} pts`}</Text>
+                    <Icon name={openRow === r.user_id ? 'chevron-up' : 'chevron-down'} size={14} color={colors.onBoneMuted} />
+                  </Row>
+                </Pressable>
+                <Row style={{ marginLeft: 22 + 36 + space(6), marginTop: 2, justifyContent: 'space-between' }}>
+                  <Text style={[styles.boneMuted, { flex: 1 }]} numberOfLines={1}>
+                    {line}
+                  </Text>
+                  {running && !isMe ? (
+                    <Pressable
+                      onPress={() => poke(r.user_id)}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Nudge ${r.display_name || r.username}`}
+                    >
+                      <Text style={styles.boneLink}>Nudge</Text>
+                    </Pressable>
+                  ) : null}
+                </Row>
+                {openRow === r.user_id ? <Breakdown r={r} c={c} /> : null}
+              </View>
+            );
+          })}
+          {moveUp ? <Text style={styles.moveUp}>{moveUp}</Text> : null}
         </Card>
 
-        {/* Daily tasks */}
-        {c.tasks?.length && running ? (
-          <>
-            <SectionHeader title="Today’s goals" />
-            <DailyTasks
-              c={c}
-              onChanged={() => {
-                setTicks((n) => n + 1);
-                load();
-              }}
-            />
-          </>
-        ) : null}
         {c.tasks?.length && today >= c.starts_on ? (
           <View style={{ marginTop: space(3) }}>
             <TaskTracker c={c} version={ticks} />
@@ -404,23 +444,23 @@ function Breakdown({ r, c }: { r: LeaderRow; c: Challenge }) {
         marginLeft: 22 + space(3),
         padding: space(3),
         borderRadius: radius.md,
-        backgroundColor: colors.bgRaised,
+        backgroundColor: 'rgba(43,33,28,0.07)',
         gap: space(2),
       }}
     >
       {rows.map((x) => (
         <Row key={x.label} style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.cream }}>{x.label}</Text>
-            <Text style={{ fontFamily: fonts.body, fontSize: 12, color: colors.textFaint }}>{x.detail}</Text>
+            <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.onBone }}>{x.label}</Text>
+            <Text style={{ fontFamily: fonts.body, fontSize: 12, color: colors.onBoneMuted }}>{x.detail}</Text>
           </View>
-          <Text style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: colors.cream }}>{x.pts}</Text>
+          <Text style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: colors.onBone }}>{x.pts}</Text>
         </Row>
       ))}
-      <Divider />
+      <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(43,33,28,0.2)' }} />
       <Row style={{ justifyContent: 'space-between' }}>
-        <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.textMuted }}>Total</Text>
-        <Text style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: colors.cream }}>{r.points}</Text>
+        <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.onBoneMuted }}>Total</Text>
+        <Text style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: colors.onBone }}>{r.points}</Text>
       </Row>
     </View>
   );
@@ -440,21 +480,15 @@ function ScoringRules({ c }: { c: Challenge }) {
     (c.tasks?.length ?? 0) > 0 && `Daily tasks: ${TASK_POINTS} points for each task you tick off each day (${c.tasks.join(', ')}).`,
   ].filter(Boolean) as string[];
   return (
-    <Card style={{ marginBottom: space(3), gap: space(2) }}>
+    <View
+      style={{ marginBottom: space(3), gap: space(2), padding: space(3), borderRadius: radius.md, backgroundColor: 'rgba(43,33,28,0.07)' }}
+    >
       <Eyebrow>How scoring works</Eyebrow>
       {lines.map((l) => (
         <Body key={l} muted style={{ fontSize: 13 }}>
           • {l}
         </Body>
       ))}
-    </Card>
-  );
-}
-
-function Stat({ label }: { label: string }) {
-  return (
-    <View style={{ paddingHorizontal: space(2.5), paddingVertical: space(1), borderRadius: radius.pill, backgroundColor: colors.bgRaised }}>
-      <Text style={{ fontFamily: fonts.body, fontSize: 12, color: colors.textMuted }}>{label}</Text>
     </View>
   );
 }
@@ -474,8 +508,8 @@ function FeedCard({ it, me, board, onChanged }: { it: FeedItem; me: string; boar
           ? `${who} started the challenge`
           : it.kind === 'nudge'
             ? it.payload.to
-              ? `${who} nudged ${nameOf(it.payload.to)} 👋`
-              : `${who} nudged everyone 👋`
+              ? `${who} nudged ${nameOf(it.payload.to)}`
+              : `${who} nudged everyone`
             : `${who} logged steps`;
 
   const counts = REACTIONS.map((e) => ({
@@ -524,3 +558,23 @@ function FeedCard({ it, me, board, onChanged }: { it: FeedItem; me: string; boar
     </Card>
   );
 }
+
+const compactNum = (n: number) => (n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n));
+
+const styles = StyleSheet.create({
+  track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(232,224,210,0.16)', marginTop: space(3), overflow: 'hidden' },
+  bar: { height: 6, borderRadius: 3, backgroundColor: colors.latte },
+  muted: { fontFamily: fonts.body, fontSize: 13, color: colors.textMuted },
+  link: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.cream, textDecorationLine: 'underline' },
+  boneTitle: { fontFamily: fonts.bodyBold, fontSize: 17, color: colors.onBone },
+  boneMuted: { fontFamily: fonts.body, fontSize: 12, color: colors.onBoneMuted },
+  boneLink: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.onBone, textDecorationLine: 'underline' },
+  boardRow: { paddingVertical: space(3), paddingHorizontal: space(2), borderRadius: radius.md },
+  meRow: { backgroundColor: 'rgba(43,33,28,0.08)' },
+  rank: { width: 22, fontFamily: fonts.bodyBold, fontSize: 17, color: colors.onBone },
+  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.onBone, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontFamily: fonts.display, fontSize: 17, color: colors.cream },
+  name: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 16, color: colors.onBone },
+  pts: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onBone },
+  moveUp: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.burgundy, marginTop: space(3), paddingHorizontal: space(2) },
+});
