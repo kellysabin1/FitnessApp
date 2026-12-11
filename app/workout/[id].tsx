@@ -347,6 +347,7 @@ function FinishSummary({
   const units = useStore((s) => s.units);
   const signedIn = useStore((s) => !!s.account?.username);
   const [share, setShare] = useState(false);
+  const [openedAt] = useState(() => Date.now());
   const [challenge, setChallenge] = useState<string>();
   useEffect(() => {
     if (!signedIn || !socialEnabled()) return;
@@ -358,7 +359,7 @@ function FinishSummary({
 
   const w = all.find((x) => x.id === workoutId);
   if (!w) return null;
-  const done = { ...w, finishedAt: new Date().toISOString() };
+  const done = { ...w, finishedAt: new Date(openedAt).toISOString() };
   const others = all.filter((x) => x.id !== w.id);
   const before = prEvents(others);
   const bests = prEvents([...others, done]).filter(
@@ -370,7 +371,7 @@ function FinishSummary({
     (t, e) => t + e.sets.reduce((u, x) => (x.done && !x.warmup && x.weightKg && x.reps ? u + x.weightKg * x.reps : u), 0),
     0,
   );
-  const minutes = Math.max(1, Math.round((Date.now() - +new Date(w.startedAt)) / 60000));
+  const minutes = Math.max(1, Math.round((openedAt - +new Date(w.startedAt)) / 60000));
   const stats: [string, string][] = [
     [`${minutes}`, 'min'],
     [`${sets}`, sets === 1 ? 'set' : 'sets'],
