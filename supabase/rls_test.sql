@@ -357,3 +357,33 @@ delete from auth.users where id = :'B';
 select pg_temp.refs(:'B');
 \echo '--- T62 Kelly keeps her own data (expect > 0):'
 select pg_temp.refs(:'A') > 0 as kelly_intact;
+
+-- ───── v12: split share codes ─────
+reset role; set role authenticated;
+\echo '--- T80 sharing keeps only names, titles, exercises and set counts (expect 6-char code, then no weights/reps/notes: f f f, then 3 sets):'
+select pg_temp.as_user(:'A');
+select share_split('s1', '{"name":"Upper/lower","notes":"my knee hurts","workouts":[{"id":"w1","title":"Lower A","focus":"squat","exercises":[{"name":"Back Squat","sets":3,"reps":"5","weightKg":100},{"name":"","sets":2}]}]}') ~ '^[A-HJ-NP-Z2-9]{6}$' as code_ok;
+select split::text like '%weightKg%', split::text like '%reps%', split::text like '%knee%' from shared_splits where owner = :'A';
+select split #>> '{workouts,0,exercises,0,sets}' from shared_splits where owner = :'A';
+\echo '--- T81 re-sharing the same split keeps its code (expect 1 row):'
+select share_split('s1', '{"name":"Upper/lower v2","workouts":[]}') = (select code from shared_splits where owner = :'A') as same_code;
+select count(*) from shared_splits where owner = :'A';
+select code as share_code from shared_splits where owner = :'A' \gset
+\echo '--- T82 others cannot list shared splits or write them directly (expect 0, then permission ERROR):'
+select pg_temp.as_user(:'C');
+select count(*) from shared_splits;
+insert into shared_splits(code, owner, split_id, split) values ('ABCDEF', :'C', 'x', '{}');
+\echo '--- T83 a friend can copy by code, lower-case and spaces OK (expect Upper/lower v2 | kelly), unknown code gives nothing (expect 0):'
+select split ->> 'name', shared_by from get_shared_split(' ' || lower(:'share_code'));
+reset role;
+select count(*) from get_shared_split('ZZZZZZ');
+\echo '--- T84 signed-out (anon) cannot look up or share (expect 2 permission ERRORs):'
+set role anon;
+select * from get_shared_split('ABCDEF');
+select share_split('s1', '{}');
+reset role;
+\echo '--- T85 stop sharing removes the code (expect 1 then 0):'
+set role authenticated; select pg_temp.as_user(:'A');
+select count(*) from shared_splits;
+delete from shared_splits where owner = :'A';
+select count(*) from shared_splits;

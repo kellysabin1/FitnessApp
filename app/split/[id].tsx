@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { ShareSplitCard } from '@/src/components/ShareSplitCard';
 import { SplitWorkoutEditor } from '@/src/components/SplitWorkoutEditor';
 import { Dictate } from '@/src/components/VoiceButton';
 import { Body, Button, Card, Divider, Eyebrow, H2, Icon, Row, Screen } from '@/src/components/ui';
@@ -14,6 +15,7 @@ const SOURCE_LABEL = {
   ai: 'Built by your coach',
   template: 'Ready-made split',
   coach: 'Saved from your coach',
+  shared: 'From a friend',
 } as const;
 
 export default function SplitScreen() {
@@ -82,7 +84,7 @@ export default function SplitScreen() {
         }}
       />
       <Screen padTop={false}>
-        <Eyebrow>{SOURCE_LABEL[split.source]}</Eyebrow>
+        <Eyebrow>{split.source === 'shared' && split.sharedBy ? `From @${split.sharedBy}` : SOURCE_LABEL[split.source]}</Eyebrow>
         <Row gap={2}>
           <TextInput
             value={split.name}
@@ -136,6 +138,8 @@ export default function SplitScreen() {
             </>
           )}
         </Card>
+
+        <ShareSplitCard split={split} />
 
         <Row style={{ justifyContent: 'space-between', marginTop: space(7), marginBottom: space(3) }}>
           <H2>Workouts</H2>

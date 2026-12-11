@@ -57,6 +57,13 @@ export default function Train() {
           text="A split is a folder of workouts you rotate through. Build your own, let your coach design one, or start from a ready-made split."
         >
           <Button title="Create a split" icon="add" onPress={() => router.push('/split-new')} />
+          <Button
+            title="Have a friend’s code?"
+            variant="ghost"
+            small
+            style={{ marginTop: space(2) }}
+            onPress={() => router.push({ pathname: '/split-new', params: { mode: 'code' } })}
+          />
         </Empty>
       ) : (
         <View style={{ gap: space(3) }}>

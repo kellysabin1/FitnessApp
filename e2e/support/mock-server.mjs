@@ -67,6 +67,27 @@ function fresh() {
       { user_id: 'uA', kind: 'health_data', version: 1, granted: true, context: null, at: '2026-11-01T00:00:00.000Z' },
     ],
     joined: [],
+    // a friend's shared split, ready to copy
+    sharedSplits: {
+      FRND42: {
+        code: 'FRND42',
+        owner: 'uF',
+        split_id: 'fs1',
+        split: {
+          name: 'Glute builder',
+          workouts: [
+            {
+              title: 'Lower A',
+              focus: 'glutes',
+              exercises: [
+                { name: 'Hip Thrust', sets: 4 },
+                { name: 'Romanian Deadlift', sets: 3 },
+              ],
+            },
+          ],
+        },
+      },
+    },
     checks: [],
     // challenge invites: ones kelly sent (challenge page) and ones waiting for her (Friends tab)
     invites: [],
@@ -324,6 +345,22 @@ http
         if ((url.searchParams.get('order') || '').includes('desc')) rows = [...rows].reverse();
         if (url.searchParams.get('limit')) rows = rows.slice(0, +url.searchParams.get('limit'));
         return single ? (rows[0] ? send(200, rows[0]) : send(406, NO_ROW)) : send(200, rows);
+      }
+      if (url.pathname === '/rest/v1/rpc/share_split') {
+        if (!me) return send(401, { message: 'Sign in first' });
+        const existing = Object.values(db.sharedSplits).find((x) => x.owner === me.id && x.split_id === body.p_split_id);
+        const code = existing?.code ?? 'K7P2QD';
+        db.sharedSplits[code] = { code, owner: me.id, split_id: body.p_split_id, split: body.p_split };
+        return send(200, code);
+      }
+      if (url.pathname === '/rest/v1/rpc/get_shared_split') {
+        const row = db.sharedSplits[String(body?.p_code ?? '').toUpperCase()];
+        return send(200, row ? [{ split: row.split, shared_by: row.owner === 'uA' ? 'kelly' : 'friend' }] : []);
+      }
+      if (table === 'shared_splits' && req.method === 'DELETE') {
+        for (const [k, v] of Object.entries(db.sharedSplits))
+          if (v.owner === eq('owner') && v.split_id === eq('split_id')) delete db.sharedSplits[k];
+        return send(204);
       }
       if (url.pathname === '/rest/v1/rpc/delete_account_data') return send(204);
       if (url.pathname === '/rest/v1/rpc/bump_coach_usage') return send(200, 1);
