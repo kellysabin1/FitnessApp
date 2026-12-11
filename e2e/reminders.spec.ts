@@ -2,9 +2,12 @@ import { dayKey, expect, mockState, PROFILE, test } from './support/fixtures';
 
 test('reminder time and push/email settings are saved to the account', async ({ page, seed }) => {
   await seed({}, '/reminders');
-  await expect(page.getByText('8:00 pm')).toBeVisible();
-  await page.getByLabel('30 minutes later').click();
-  await expect(page.getByText('8:30 pm')).toBeVisible();
+  await expect(page.getByText('8:00 PM')).toBeVisible();
+  await expect(page.getByText(/of \d+ this week/)).toBeVisible();
+  await page.getByRole('button', { name: 'Edit time' }).click();
+  await page.getByText(':30', { exact: true }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('8:30 PM')).toBeVisible();
   await expect.poll(async () => (await mockState()).reminders.uA?.remind_at).toBe('20:30');
   expect((await mockState()).reminders.uA.tz).toBeTruthy();
   await expect(page.getByText('Email reminders are coming soon — push works now.')).toBeVisible();

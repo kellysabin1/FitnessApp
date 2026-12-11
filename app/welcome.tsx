@@ -48,11 +48,9 @@ export default function Welcome() {
             </>
           ) : (
             <>
-              <Eyebrow>Welcome</Eyebrow>
               <Display>
                 Train smarter. <Italic>Get stronger.</Italic>
               </Display>
-              <Body muted>Create an account to get started, or sign in to pick up where you left off.</Body>
             </>
           )}
         </View>

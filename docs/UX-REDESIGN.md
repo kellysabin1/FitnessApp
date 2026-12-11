@@ -81,18 +81,21 @@ Tick items off as they ship. Phases are shipped as separate PRs.
 
 ## Phase 5 — Profile, onboarding, sign-up, settings
 
-- [ ] Profile (from avatar): bone card (name, level, days, equipment, goals) → “See & edit your
+- [x] Profile (from avatar): bone card (name, level, days, equipment, goals) → “See & edit your
       set-up”; Connections (“Synced 4 min ago”), Settings, Help & privacy groups.
-- [ ] Your set-up: every onboarding answer grouped Goals (bone) / Training / Body / Daily, each
+- [x] Your set-up: every onboarding answer grouped Goals (bone) / Training / Body / Daily, each
       row editable inline; “Start the full set-up over” link.
-- [ ] Sign up: Continue with Apple + email; both consent boxes kept separate; raspberry Create
-      account; Sign in link.
-- [ ] Onboarding: 4 steps (Welcome/name, Goals, Body, Training + step goal), “Step N of 4”,
+- [x] Sign up: Continue with Apple + email; both consent boxes kept separate; raspberry Create
+      account; Sign in link. Built without Continue with Apple for now: it needs the native
+      expo-apple-authentication module (new TestFlight build) and an Apple provider set up in
+      Supabase.
+- [x] Onboarding: 4 steps (Welcome/name, Goals, Body, Training + step goal), “Step N of 4”,
       optional fields labelled, no “why we ask” text, side-by-side body fields, bone “4 quick
       steps” card on step 1.
-- [ ] Reminders: bone card with time + “Edit time” (time picker) + real message preview; This
-      week count; Push / Email / Challenge nudges switches; “Mark rest day” only while the weekly
+- [x] Reminders: bone card with time + “Edit time” (inline hour/minute picker, no native module) + real message preview; This
+      week count; Push / Email switches (no Challenge nudges switch: there is no
+      setting for it yet); “Mark rest day” only while the weekly
       count is still reachable.
-- [ ] Tutorial: 4 visual one-sentence cards, Skip at top, raspberry Next.
-- [ ] Privacy & your data: bone “body stats are never shared” + Download; What you share switches;
+- [x] Tutorial: 4 visual one-sentence cards, Skip at top, raspberry Next.
+- [x] Privacy & your data: bone “body stats are never shared” + Download; What you share switches;
       Agreements rows; quiet Delete my account link (same confirmation).

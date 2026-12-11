@@ -76,6 +76,7 @@ export default function RootLayout() {
         <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="you" options={{ title: 'Profile' }} />
+        <Stack.Screen name="setup" options={{ title: 'Your set-up' }} />
         <Stack.Screen name="workout/[id]" options={{ title: '' }} />
         <Stack.Screen name="exercise-picker" options={{ presentation: 'modal', title: 'Add exercise' }} />
         <Stack.Screen name="log-body" options={{ presentation: 'modal', title: 'Quick log' }} />

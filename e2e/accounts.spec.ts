@@ -4,7 +4,7 @@ test.describe('accounts', () => {
   test('a new person signs up, picks a username, onboards, and their profile is backed up', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveURL(/\/welcome$/);
-    await expect(page.getByText('Create an account to get started')).toBeVisible();
+    await expect(page.getByText('Your account keeps it all')).toBeVisible();
     await page.getByPlaceholder('you@example.com').fill('new@example.com');
     await page.getByPlaceholder('At least 8 characters').fill('secret123');
     await page.getByRole('checkbox', { name: /Terms of Use/ }).click();
@@ -15,9 +15,11 @@ test.describe('accounts', () => {
     await page.getByPlaceholder('Kelly', { exact: true }).fill('Newbie');
     await page.getByText('Save').last().click();
     await expect(page).toHaveURL(/\/onboarding/);
+    await expect(page.getByText('Step 1 of 4 · Welcome')).toBeVisible();
     await page.getByText('Continue').click();
     await page.getByText('Get stronger').click();
-    for (let i = 0; i < 3; i++) await page.getByText('Continue').click();
+    for (let i = 0; i < 2; i++) await page.getByText('Continue').click();
+    await expect(page.getByText('Daily step goal')).toBeVisible();
     await page.getByText('Enter rep.').click();
     await expect(page).toHaveURL(/\/$/);
     await expect

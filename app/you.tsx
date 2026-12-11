@@ -1,51 +1,38 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
-import {
-  Body,
-  Button,
-  Card,
-  Chip,
-  Display,
-  Divider,
-  Eyebrow,
-  Field,
-  H2,
-  Icon,
-  IconName,
-  Italic,
-  Row,
-  Screen,
-  SectionHeader,
-} from '@/src/components/ui';
+import { Pressable, Text, View } from 'react-native';
+import { Body, Button, Card, Chip, Eyebrow, Field, H2, Icon, Italic, Row, Screen } from '@/src/components/ui';
 import { appleHealthSupported, connectAppleHealth } from '@/src/health/appleHealth';
 import { connectOura, OURA_CLIENT_ID } from '@/src/health/oura';
-import { syncHealth } from '@/src/health/sync';
+import { syncedAgo, syncHealth } from '@/src/health/sync';
 import { socialEnabled } from '@/src/config';
 import { pushState } from '@/src/social/push';
-import { loadReminders } from '@/src/social/reminders';
+import { fmtReminderTime, loadReminders } from '@/src/social/reminders';
 import { router } from 'expo-router';
 import { checkCoachAccess, type CoachAccess, testCoachConnection } from '@/src/api';
-import { Experience, Goal, GOAL_LABEL, SEX_OPTIONS, useStore } from '@/src/store';
+import { GOAL_LABEL, useStore } from '@/src/store';
 import { colors, fonts, space } from '@/src/theme';
-import { cmToFtIn, ftInToCm, inputToKg, kgToInput, weightLabel } from '@/src/units';
 import { mmss, REST_CHOICES } from '@/src/workoutMath';
 
 export default function You() {
   const s = useStore();
   const p = s.profile;
-  const u = s.units;
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [restOpen, setRestOpen] = useState(false);
+  const [now] = useState(() => Date.now());
   // push reminders are on by default, but nothing arrives until this phone allows notifications
   const [pushMissing, setPushMissing] = useState(false);
+  const [remindAt, setRemindAt] = useState<string | null>(null);
   const signedIn = !!useStore((s) => s.account?.username);
   useEffect(() => {
     if (!signedIn) return;
     Promise.all([loadReminders(), pushState()])
-      .then(([r, p]) => setPushMissing(r.push && (p === 'off' || p === 'denied' || p === 'needs-home-screen')))
+      .then(([r, p]) => {
+        setRemindAt(r.push || r.email ? r.remindAt : '');
+        setPushMissing(r.push && (p === 'off' || p === 'denied' || p === 'needs-home-screen'));
+      })
       .catch(() => {});
   }, [signedIn]);
-  const h = p.heightCm ? cmToFtIn(p.heightCm) : undefined;
 
   const run = async (key: string, fn: () => Promise<string | void>) => {
     setBusy(key);
@@ -60,142 +47,80 @@ export default function You() {
     }
   };
 
-  const toggleGoal = (g: Goal) => s.updateProfile({ goals: p.goals.includes(g) ? p.goals.filter((x) => x !== g) : [...p.goals, g] });
+  const name = p.name || s.account?.displayName || 'You';
+  const level = [p.experience[0].toUpperCase() + p.experience.slice(1), `${p.daysPerWeek} days a week`, p.equipment.trim()]
+    .filter(Boolean)
+    .join(' · ');
+  const goals = p.goals.map((g) => GOAL_LABEL[g].toLowerCase()).join(', ');
+  const rt = s.restTimer ?? { on: true, sec: 120 };
+  const chevron = <Icon name="chevron-forward" size={16} color={colors.textMuted} />;
+  const healthOn = appleHealthSupported && s.appleHealthEnabled;
 
   return (
     <Screen padTop={false}>
-      <Eyebrow>You</Eyebrow>
-      <Display style={{ marginTop: space(2) }}>
-        Your <Italic>profile.</Italic>
-      </Display>
-
-      {socialEnabled() ? (
-        <Card tone="bone" style={{ marginTop: space(6) }} onPress={() => router.push('/account')}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <View style={{ flex: 1 }}>
-              <Eyebrow color={colors.latte}>Account</Eyebrow>
-              <Text style={[styles.connTitle, { color: colors.onBone }]}>
-                {s.account?.username ? `@${s.account.username}` : s.account ? 'Finish your profile' : 'Create an account'}
-              </Text>
-              <Text style={[styles.connSub, { color: colors.onBoneMuted }]}>
-                {s.account ? 'Friends, challenges and cloud backup' : 'Add friends, join challenges and back up your workouts'}
-              </Text>
-            </View>
-            <Icon name="chevron-forward" color={colors.textMuted} />
-          </Row>
-        </Card>
-      ) : null}
-
-      <SectionHeader title="Help" />
-      <Card onPress={() => router.push('/tutorial')}>
-        <Connection
-          icon="book-outline"
-          tint={colors.latte}
-          title="How rep. works"
-          sub="A quick walkthrough of logging, splits, progress, challenges and the coach."
-          action={<Icon name="chevron-forward" size={18} color={colors.textMuted} />}
-        />
+      {/* You at a glance: opens Your set-up */}
+      <Card tone="bone" onPress={() => router.push('/setup')} accessibilityLabel="See & edit your set-up">
+        <Row gap={4} style={{ alignItems: 'center' }}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{name[0]?.toUpperCase()}</Text>
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.name}>{name}</Text>
+            <Text style={styles.level}>{level}</Text>
+            {goals ? <Text style={styles.goals}>Goals: {goals}</Text> : null}
+          </View>
+        </Row>
+        <View style={styles.boneLine} />
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Text style={styles.seeEdit}>See & edit your set-up</Text>
+          <Icon name="chevron-forward" size={16} color={colors.onBone} />
+        </Row>
       </Card>
 
-      <SectionHeader title="Privacy" />
-      <Card onPress={() => router.push('/your-data')}>
-        <Connection
-          icon="shield-checkmark-outline"
-          tint={colors.latte}
-          title="Privacy & your data"
-          sub="Download everything, see what you’ve agreed to, turn off the AI coach, or delete your account."
-          action={<Icon name="chevron-forward" size={18} color={colors.textMuted} />}
-        />
-      </Card>
-
-      <SectionHeader title="Reminders" />
-      <Card onPress={() => router.push('/reminders')}>
-        <Connection
-          icon="notifications-outline"
-          tint={colors.latte}
-          title="Workout reminders"
-          sub={
-            pushMissing
-              ? 'Push reminders are on, but this phone isn’t set up to show notifications yet — tap to fix.'
-              : 'A nudge at your chosen time if you haven’t logged a workout yet. Rest days skip it.'
-          }
-          action={<Icon name="chevron-forward" size={18} color={colors.textMuted} />}
-        />
-      </Card>
-
-      {/* Coach first — it's the one thing that needs setting up */}
-      <SectionHeader title="Coach" />
-      <CoachSettings />
-      <Card onPress={() => router.push('/coach-memory')}>
-        <Connection
-          icon="bookmark-outline"
-          tint={colors.latte}
-          title="What your coach remembers"
-          sub={
-            s.profile.coachMemory?.length
-              ? `${s.profile.coachMemory.length} saved — preferences, injuries, equipment and schedule. Tap to edit.`
-              : 'Tell your coach about injuries, equipment, schedule and what you like or don’t.'
-          }
-          action={<Icon name="chevron-forward" size={18} color={colors.textMuted} />}
-        />
-      </Card>
-
-      {/* Connections */}
-      <SectionHeader title="Connections" />
-      <Card style={{ gap: space(1) }}>
-        <Connection
-          icon="heart"
-          tint={colors.sand}
+      <Group title="Connections">
+        <ListRow
+          first
           title="Apple Health"
           sub={
             appleHealthSupported
-              ? s.appleHealthEnabled
-                ? 'Connected · steps, sleep, heart rate, HRV, weight'
+              ? healthOn
+                ? `${syncedAgo(s.healthSyncedAt, now)} · steps, sleep, HRV, weight`
                 : 'Steps, sleep, heart rate, HRV and weigh-ins'
               : 'Available in the iPhone app'
           }
-          action={
-            appleHealthSupported ? (
-              s.appleHealthEnabled ? (
-                <Text style={styles.on}>On</Text>
-              ) : (
-                <Button
-                  small
-                  title="Connect"
-                  loading={busy === 'ah'}
-                  onPress={() =>
-                    run('ah', async () => {
-                      const ok = await connectAppleHealth();
-                      if (!ok) return 'Apple Health isn’t available on this device.';
-                      s.set({ appleHealthEnabled: true });
-                      await syncHealth(30);
-                      return 'Apple Health connected ✨';
-                    })
-                  }
-                />
-              )
-            ) : null
+          right={
+            !appleHealthSupported ? null : healthOn ? (
+              <Icon name="checkmark" size={18} color={colors.latte} />
+            ) : (
+              <Button
+                small
+                variant="ghost"
+                title="Connect"
+                loading={busy === 'ah'}
+                onPress={() =>
+                  run('ah', async () => {
+                    const ok = await connectAppleHealth();
+                    if (!ok) return 'Apple Health isn’t available on this device.';
+                    s.set({ appleHealthEnabled: true });
+                    await syncHealth(30);
+                    return 'Apple Health connected';
+                  })
+                }
+              />
+            )
           }
         />
-        <Divider />
-        <Connection
-          icon="radio-button-on"
-          tint={colors.latte}
-          title="RingConn"
-          sub="Syncs through Apple Health. In the RingConn app: Me → Apple Health → turn on all categories."
-        />
-        <Divider />
-        <Connection
-          icon="ellipse-outline"
-          tint={colors.cream}
+        <ListRow title="RingConn" sub="Syncs through Apple Health. In RingConn: Me → Apple Health → turn on all." />
+        <ListRow
           title="Oura"
-          sub={s.oura ? 'Connected · readiness, sleep score, HRV, steps' : 'Readiness, sleep score, HRV and steps'}
-          action={
+          sub={s.oura ? `${syncedAgo(s.healthSyncedAt, now)} · readiness, sleep, HRV, steps` : 'Not connected'}
+          right={
             s.oura ? (
               <Button small variant="ghost" title="Disconnect" onPress={() => s.set({ oura: undefined })} />
             ) : (
               <Button
                 small
+                variant="ghost"
                 title="Connect"
                 loading={busy === 'oura'}
                 disabled={!OURA_CLIENT_ID}
@@ -203,138 +128,93 @@ export default function You() {
                   run('oura', async () => {
                     s.set({ oura: await connectOura() });
                     await syncHealth(30);
-                    return 'Oura connected ✨';
+                    return 'Oura connected';
                   })
                 }
               />
             )
           }
         />
-        {(s.appleHealthEnabled || s.oura) && (
-          <Button
-            small
-            variant="secondary"
-            icon="refresh"
+        {s.appleHealthEnabled || s.oura ? (
+          <ListRow
             title="Sync now"
-            loading={busy === 'sync'}
-            style={{ marginTop: space(4) }}
+            sub={msg ?? 'Pull the last 30 days again'}
             onPress={() =>
               run('sync', async () => {
                 const errs = await syncHealth(30);
-                return errs.length ? errs.join('\n') : 'All synced ✓';
+                return errs.length ? errs.join('\n') : 'All synced';
               })
             }
+            right={busy === 'sync' ? <Text style={styles.sub}>Syncing…</Text> : <Icon name="refresh" size={16} color={colors.textMuted} />}
           />
-        )}
-        {msg ? <Body style={{ marginTop: space(3), fontSize: 13, color: colors.latte }}>{msg}</Body> : null}
-      </Card>
+        ) : msg ? (
+          <Body style={{ fontSize: 13, color: colors.latte, paddingVertical: space(2) }}>{msg}</Body>
+        ) : null}
+      </Group>
 
-      {/* Profile */}
-      <SectionHeader title="Profile" />
-      <Card style={{ gap: space(4) }}>
-        <Field label="Name" value={p.name} onChangeText={(name) => s.updateProfile({ name })} />
-        <View style={{ gap: space(2) }}>
-          <Text style={styles.label}>Gender (optional — helps your coach tailor workouts)</Text>
-          <Row gap={2} style={{ flexWrap: 'wrap' }}>
-            {SEX_OPTIONS.map((o) => (
+      <Group title="Settings">
+        {socialEnabled() ? (
+          <ListRow
+            first
+            title="Account"
+            sub={s.account?.username ? `@${s.account.username} · backup, friends, sign out` : 'Create an account'}
+            onPress={() => router.push('/account')}
+            right={chevron}
+          />
+        ) : null}
+        <ListRow
+          first={!socialEnabled()}
+          title="Workout reminders"
+          sub={
+            pushMissing
+              ? 'Push is on, but this phone isn’t showing notifications yet. Tap to fix.'
+              : remindAt === ''
+                ? 'Off'
+                : `${fmtReminderTime(remindAt ?? '20:00')} if you haven’t logged`
+          }
+          onPress={() => router.push('/reminders')}
+          right={chevron}
+        />
+        <ListRow
+          title="Units & step goal"
+          sub={`${s.units === 'us' ? 'lb' : 'kg'} · ${p.stepGoal.toLocaleString()} steps`}
+          onPress={() => router.push('/setup')}
+          right={chevron}
+        />
+        <ListRow
+          title="Rest timer between sets"
+          sub={rt.on ? `${mmss(rt.sec)} after each set` : 'Off'}
+          onPress={() => setRestOpen((v) => !v)}
+          right={<Icon name={restOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />}
+        />
+        {restOpen ? (
+          <Row gap={2} style={{ flexWrap: 'wrap', paddingBottom: space(3) }}>
+            {REST_CHOICES.map((sec) => (
               <Chip
-                key={o.value}
-                label={o.label}
-                active={p.sex === o.value}
-                onPress={() => s.updateProfile({ sex: p.sex === o.value ? undefined : o.value })}
+                key={sec}
+                label={sec ? mmss(sec) : 'Off'}
+                active={sec ? rt.on && rt.sec === sec : !rt.on}
+                onPress={() => s.set({ restTimer: sec ? { on: true, sec } : { ...rt, on: false } })}
               />
             ))}
           </Row>
-        </View>
-        <View style={{ gap: space(2) }}>
-          <Text style={styles.label}>Units</Text>
-          <Row gap={2}>
-            <Chip label="lb · ft/in" active={u === 'us'} onPress={() => s.set({ units: 'us' })} />
-            <Chip label="kg · cm" active={u === 'metric'} onPress={() => s.set({ units: 'metric' })} />
-          </Row>
-        </View>
-        <View style={{ gap: space(2) }}>
-          <Text style={styles.label}>Rest timer between sets</Text>
-          <Row gap={2} style={{ flexWrap: 'wrap' }}>
-            {REST_CHOICES.map((sec) => {
-              const rt = s.restTimer ?? { on: true, sec: 120 };
-              const active = sec ? rt.on && rt.sec === sec : !rt.on;
-              return (
-                <Chip
-                  key={sec}
-                  label={sec ? mmss(sec) : 'Off'}
-                  active={active}
-                  onPress={() => s.set({ restTimer: sec ? { on: true, sec } : { ...rt, on: false } })}
-                />
-              );
-            })}
-          </Row>
-        </View>
-        {u === 'us' ? (
-          <Row>
-            <NumField
-              label="Height"
-              suffix="ft"
-              value={h ? String(h.ft) : ''}
-              onCommit={(v) => s.updateProfile({ heightCm: ftInToCm(parseInt(v) || 0, h?.inch ?? 0) })}
-            />
-            <NumField
-              label=" "
-              suffix="in"
-              value={h ? String(h.inch) : ''}
-              onCommit={(v) => s.updateProfile({ heightCm: ftInToCm(h?.ft ?? 0, parseInt(v) || 0) })}
-            />
-          </Row>
-        ) : (
-          <NumField
-            label="Height"
-            suffix="cm"
-            value={p.heightCm ? String(Math.round(p.heightCm)) : ''}
-            onCommit={(v) => s.updateProfile({ heightCm: parseFloat(v) || undefined })}
-          />
-        )}
-        <NumField
-          label="Goal weight"
-          suffix={weightLabel(u)}
-          value={kgToInput(p.goalWeightKg, u)}
-          onCommit={(v) => s.updateProfile({ goalWeightKg: inputToKg(v, u) })}
+        ) : null}
+        <ListRow
+          title="What your coach remembers"
+          sub={p.coachMemory?.length ? `${p.coachMemory.length} note${p.coachMemory.length === 1 ? '' : 's'}` : 'Nothing yet'}
+          onPress={() => router.push('/coach-memory')}
+          right={chevron}
         />
-        <NumField
-          label="Daily step goal"
-          suffix="steps"
-          value={String(p.stepGoal)}
-          onCommit={(v) => s.updateProfile({ stepGoal: parseInt(v) || p.stepGoal })}
-        />
-      </Card>
+      </Group>
 
-      <SectionHeader title="Goals & training" />
-      <Card style={{ gap: space(4) }}>
-        <Row gap={2} style={{ flexWrap: 'wrap' }}>
-          {(Object.keys(GOAL_LABEL) as Goal[]).map((g) => (
-            <Chip key={g} label={GOAL_LABEL[g]} active={p.goals.includes(g)} onPress={() => toggleGoal(g)} />
-          ))}
-        </Row>
-        <Divider />
-        <Text style={styles.label}>Experience</Text>
-        <Row gap={2}>
-          {(['beginner', 'intermediate', 'advanced'] as Experience[]).map((e) => (
-            <Chip
-              key={e}
-              label={e[0].toUpperCase() + e.slice(1)}
-              active={p.experience === e}
-              onPress={() => s.updateProfile({ experience: e })}
-            />
-          ))}
-        </Row>
-        <Text style={styles.label}>Days per week</Text>
-        <Row gap={2}>
-          {[2, 3, 4, 5, 6].map((d) => (
-            <Chip key={d} label={String(d)} active={p.daysPerWeek === d} onPress={() => s.updateProfile({ daysPerWeek: d })} />
-          ))}
-        </Row>
-        <Field label="Equipment" value={p.equipment} onChangeText={(equipment) => s.updateProfile({ equipment })} />
-        <Field label="Injuries & preferences" value={p.notes} onChangeText={(notes) => s.updateProfile({ notes })} multiline />
-      </Card>
+      <Group title="AI coach">
+        <CoachSettings />
+      </Group>
+
+      <Group title="Help & privacy">
+        <ListRow first title="How rep. works" onPress={() => router.push('/tutorial')} right={chevron} />
+        <ListRow title="Privacy & your data" onPress={() => router.push('/your-data')} right={chevron} />
+      </Group>
 
       <H2 style={{ textAlign: 'center', marginTop: space(8), color: colors.textFaint, fontSize: 18 }}>
         rep. <Italic style={{ color: colors.textFaint }}>v1</Italic>
@@ -343,68 +223,62 @@ export default function You() {
   );
 }
 
-function Connection({
-  icon,
-  tint,
-  title,
-  sub,
-  action,
-}: {
-  icon: IconName;
-  tint: string;
-  title: string;
-  sub: string;
-  action?: React.ReactNode;
-}) {
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Row style={{ paddingVertical: space(1) }}>
-      <View style={styles.connIcon}>
-        <Icon name={icon} size={18} color={tint} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.connTitle}>{title}</Text>
-        <Text style={styles.connSub}>{sub}</Text>
-      </View>
-      {action}
-    </Row>
+    <View style={{ marginTop: space(6), gap: space(2) }}>
+      <Eyebrow>{title}</Eyebrow>
+      <Card style={{ paddingVertical: space(1) }}>{children}</Card>
+    </View>
   );
 }
 
-/** Field that only commits on blur, so partially typed numbers don't get mangled. */
-function NumField({ label, suffix, value, onCommit }: { label: string; suffix?: string; value: string; onCommit: (v: string) => void }) {
-  const [t, setT] = useState(value);
-  const [focused, setFocused] = useState(false);
-  return (
-    <Field
-      style={{ flex: 1 }}
-      label={label}
-      suffix={suffix}
-      value={focused ? t : value}
-      onFocus={() => {
-        setT(value);
-        setFocused(true);
-      }}
-      onChangeText={setT}
-      onBlur={() => {
-        setFocused(false);
-        onCommit(t);
-      }}
-      keyboardType="decimal-pad"
-    />
+function ListRow({
+  title,
+  sub,
+  right,
+  onPress,
+  first,
+}: {
+  title: string;
+  sub?: string;
+  right?: React.ReactNode;
+  onPress?: () => void;
+  first?: boolean;
+}) {
+  const body = (
+    <Row style={[{ paddingVertical: space(3.5), gap: space(3) }, !first && { borderTopWidth: 1, borderTopColor: colors.line }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.connTitle}>{title}</Text>
+        {sub ? <Text style={styles.sub}>{sub}</Text> : null}
+      </View>
+      {right}
+    </Row>
+  );
+  return onPress ? (
+    <Pressable accessibilityRole="button" onPress={onPress}>
+      {body}
+    </Pressable>
+  ) : (
+    body
   );
 }
 
 const styles = {
-  label: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.textMuted, letterSpacing: 0.4 },
-  on: { fontFamily: fonts.bodyBold, color: colors.latte, fontSize: 13 },
-  connIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.bgRaised,
+  avatar: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.card,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
+  avatarText: { fontFamily: fonts.display, fontSize: 30, color: colors.cream },
+  name: { fontFamily: fonts.display, fontSize: 28, color: colors.onBone },
+  level: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.onBoneMuted },
+  goals: { fontFamily: fonts.bodyBold, fontSize: 13, lineHeight: 18, color: colors.onBone, marginTop: 2 },
+  boneLine: { height: 1, backgroundColor: 'rgba(111,95,77,0.25)', marginVertical: space(4) },
+  seeEdit: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.onBone },
+  sub: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.textMuted, marginTop: 2 },
   connTitle: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.cream },
   connSub: { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.textMuted, marginTop: 2 },
 };
@@ -431,12 +305,12 @@ function AccountCoachStatus() {
             ? 'Your sign-in expired — sign in again.'
             : 'Can’t reach the coach right now. Check your internet.';
   return (
-    <Card style={{ gap: space(2) }}>
+    <View style={{ gap: space(1), paddingVertical: space(3.5) }}>
       <Text style={styles.connTitle}>AI coach</Text>
       <Body muted style={{ fontSize: 13, color: access === 'enabled' ? colors.latte : colors.textMuted }}>
         {text}
       </Body>
-    </Card>
+    </View>
   );
 }
 
@@ -484,9 +358,10 @@ function LegacyCoachSettings() {
               : null;
 
   return (
-    <Card style={{ gap: space(4) }}>
+    <View style={{ gap: space(4), paddingVertical: space(3.5) }}>
       <Body muted style={{ fontSize: 13 }}>
-        Easiest: create a rep. account above — the coach then works with your sign-in. Or paste a coach link and password (the old way).
+        Easiest: create a rep. account under Settings — the coach then works with your sign-in. Or paste a coach link and password (the old
+        way).
       </Body>
       <Field
         label="Coach link"
@@ -514,6 +389,6 @@ function LegacyCoachSettings() {
         onPress={save}
       />
       {message ? <Body style={{ fontSize: 13, color: message.color }}>{message.text}</Body> : null}
-    </Card>
+    </View>
   );
 }

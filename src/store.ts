@@ -188,6 +188,8 @@ interface State {
   account?: Account;
   /** Last successful upload of workouts/steps (ISO). */
   lastSyncAt?: string;
+  /** last successful Apple Health / Oura pull (ISO) */
+  healthSyncedAt?: string;
   /** Workout ids deleted locally that still need deleting from the account. */
   pendingDeletes: string[];
   /** Body entry ids deleted locally that still need deleting from the account. */

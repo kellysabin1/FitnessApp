@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Text, View } from 'react-native';
-import { Body, Button, Card, Chip, Divider, Eyebrow, Field, H2, Heart, Row, Screen } from '@/src/components/ui';
+import { Body, Button, Card, Divider, Eyebrow, Field, H2, Heart, Row, Screen } from '@/src/components/ui';
 import { resendConfirmation, saveProfile, sendPasswordReset, signIn, signOut, signUp, USERNAME_RE } from '@/src/social/api';
 import { Checkbox, TextLink } from '@/src/components/Checkbox';
 import { recordConsent } from '@/src/consent';
@@ -136,10 +136,16 @@ export function SignIn({ intro, padTop = false }: { intro?: React.ReactNode; pad
             <Body muted>Your account keeps your workouts, goals and progress safe and lets you train with friends.</Body>
           </>
         )}
-        <Row gap={2}>
-          <Chip label="Create account" active={mode === 'up'} onPress={() => setMode('up')} />
-          <Chip label="Sign in" active={mode === 'in'} onPress={() => setMode('in')} />
-        </Row>
+        {mode === 'up' ? (
+          <Card tone="bone" style={{ gap: space(1) }}>
+            <Text style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.onBone }}>Your account keeps it all</Text>
+            <Text style={{ fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.onBoneMuted }}>
+              Workouts, progress and coach memory are backed up and follow you to a new phone.
+            </Text>
+          </Card>
+        ) : (
+          <H2>Welcome back</H2>
+        )}
         <Field
           label="Email"
           value={email}
@@ -166,22 +172,36 @@ export function SignIn({ intro, padTop = false }: { intro?: React.ReactNode; pad
               onChange={setAgreeTerms}
               label="I agree to the Terms of Use and Privacy Policy, and I’m 16 or older"
             >
-              I agree to the <TextLink title="Terms of Use" onPress={() => router.push('/terms')} /> and{' '}
+              I agree to the <TextLink title="Terms" onPress={() => router.push('/terms')} /> and{' '}
               <TextLink title="Privacy Policy" onPress={() => router.push('/privacy')} />, and I’m 16 or older.
             </Checkbox>
             <Checkbox checked={agreeHealth} onChange={setAgreeHealth} label="I consent to rep. storing my health and fitness data">
-              I consent to rep. storing my health and fitness data (workouts, body measurements, steps, and wearable data if I connect it)
-              to run the app for me, as described in the{' '}
-              <TextLink title="Consumer Health Data Privacy Policy" onPress={() => router.push('/health-privacy')} />. It’s never sold.
+              I consent to rep. storing my health and fitness data (
+              <TextLink title="how we use it" onPress={() => router.push('/health-privacy')} />
+              ). It’s never sold.
             </Checkbox>
           </View>
         ) : null}
         <Button
+          variant="accent"
           title={mode === 'up' ? 'Create account' : 'Sign in'}
           loading={busy}
           disabled={!email.includes('@') || password.length < (mode === 'up' ? 8 : 1) || (mode === 'up' && !(agreeTerms && agreeHealth))}
           onPress={submit}
         />
+        <Text style={{ fontFamily: fonts.body, fontSize: 14, color: colors.textMuted, textAlign: 'center' }}>
+          {mode === 'up' ? 'Already have one? ' : 'New here? '}
+          <Text
+            accessibilityRole="link"
+            style={{ color: colors.cream, textDecorationLine: 'underline' }}
+            onPress={() => {
+              setMsg(null);
+              setMode(mode === 'up' ? 'in' : 'up');
+            }}
+          >
+            {mode === 'up' ? 'Sign in' : 'Create an account'}
+          </Text>
+        </Text>
         {mode === 'in' ? <Button title="Forgot password?" variant="ghost" small onPress={reset} /> : null}
         {unconfirmed ? <Button title="Resend confirmation email" variant="secondary" small onPress={resend} /> : null}
         {msg ? <Body style={{ fontSize: 14, color: msg.ok ? colors.latte : colors.sand }}>{msg.text}</Body> : null}

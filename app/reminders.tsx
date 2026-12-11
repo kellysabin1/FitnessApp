@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Switch, Text, View } from 'react-native';
-import { Body, Button, Card, Divider, Icon, Row, Screen } from '@/src/components/ui';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Body, Button, Card, Chip, Row, Screen } from '@/src/components/ui';
 import { enablePush, pushState, type PushState } from '@/src/social/push';
 import {
   DEFAULT_REMINDERS,
@@ -10,26 +10,34 @@ import {
   reminderStatus,
   saveReminders,
   setRestDay,
-  shiftTime,
 } from '@/src/social/reminders';
+import { canRestToday, daysLeftInWeek, workoutsThisWeek } from '@/src/stats';
 import { todayKey, useStore } from '@/src/store';
+import { upNext } from '@/src/training';
 import { colors, fonts, radius, space } from '@/src/theme';
 
 const PUSH_HELP: Record<PushState, string> = {
-  on: 'On for this phone.',
-  off: 'Not turned on for this phone yet.',
-  denied: 'Blocked in iPhone Settings → Notifications → rep. Turn them on there, then come back.',
-  'needs-home-screen': 'On iPhone, notifications only work once rep. is added to your Home Screen (Share → Add to Home Screen).',
-  unsupported: 'This browser can’t show notifications. Use rep. from your Home Screen on iPhone.',
+  on: 'On for this phone',
+  off: 'Not turned on for this phone yet',
+  denied: 'Blocked in iPhone Settings → Notifications → rep.',
+  'needs-home-screen': 'Add rep. to your Home Screen first (Share → Add to Home Screen)',
+  unsupported: 'This browser can’t show notifications',
 };
+
+const HOURS = [5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3, 4];
+const MINUTES = [0, 15, 30, 45];
 
 export default function Reminders() {
   const restDay = useStore((s) => s.restDay);
+  const workouts = useStore((s) => s.workouts);
+  const perWeek = useStore((s) => s.profile.daysPerWeek);
+  const split = useStore((s) => s.splits?.find((x) => x.id === s.activeSplitId));
   const [r, setR] = useState<ReminderSettings | null>(null);
   const [push, setPush] = useState<PushState | null>(null);
   const [emailReady, setEmailReady] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     loadReminders()
@@ -66,81 +74,122 @@ export default function Reminders() {
   }
 
   const restToday = restDay === todayKey();
+  const done = workoutsThisWeek(workouts);
+  const left = daysLeftInWeek();
+  const next = split ? upNext(split, workouts)?.workout.title : undefined;
+  const preview =
+    done >= perWeek
+      ? `You’ve hit ${perWeek} this week. Keep the streak going with one more.`
+      : `${next ? `${next} is up next. ` : ''}You’re ${done} of ${perWeek} this week, so get it done tonight.`;
+
+  const [hh, mm] = r.remindAt.split(':').map(Number);
+  const pm = hh >= 12;
+  const h12 = hh % 12 || 12;
+  const setTime = (h: number, m: number, isPm: boolean) => {
+    const h24 = (h % 12) + (isPm ? 12 : 0);
+    update({ remindAt: `${String(h24).padStart(2, '0')}:${String(m).padStart(2, '0')}` });
+  };
 
   return (
-    <Screen padTop={false} contentStyle={{ gap: space(5), paddingBottom: space(16) }}>
-      <Body muted>
-        If you haven’t logged a workout by your reminder time, rep. gives you a nudge. Logged one already, or taking a rest day? No
-        reminder.
-      </Body>
-
-      <Card style={{ gap: space(3) }}>
-        <Text style={label}>Remind me at</Text>
+    <Screen padTop={false} contentStyle={{ gap: space(3), paddingBottom: space(16) }}>
+      <Card tone="bone" style={{ gap: space(3) }}>
+        <Text style={styles.boneSmall}>If you haven’t logged a workout by</Text>
         <Row style={{ justifyContent: 'space-between' }}>
-          <Stepper icon="remove" label="30 minutes earlier" onPress={() => update({ remindAt: shiftTime(r.remindAt, -30) })} />
-          <Text style={{ fontFamily: fonts.display, fontSize: 40, color: colors.cream }} accessibilityLabel="Reminder time">
+          <Text style={styles.time} accessibilityLabel="Reminder time">
             {fmtReminderTime(r.remindAt)}
           </Text>
-          <Stepper icon="add" label="30 minutes later" onPress={() => update({ remindAt: shiftTime(r.remindAt, 30) })} />
+          <Pressable accessibilityRole="button" onPress={() => setEditing((v) => !v)} style={styles.editBtn}>
+            <Text style={styles.editBtnText}>{editing ? 'Done' : 'Edit time'}</Text>
+          </Pressable>
         </Row>
-        <Body muted style={{ fontSize: 12, textAlign: 'center' }}>
-          Your phone’s time zone is used automatically.
-        </Body>
+        {editing ? (
+          <View style={{ gap: space(2) }}>
+            <Row gap={1.5} style={{ flexWrap: 'wrap' }}>
+              {HOURS.map((h) => (
+                <Chip key={h} label={String(h)} active={h12 === h} onPress={() => setTime(h, mm, pm)} />
+              ))}
+            </Row>
+            <Row gap={1.5} style={{ flexWrap: 'wrap' }}>
+              {MINUTES.map((m) => (
+                <Chip key={m} label={`:${String(m).padStart(2, '0')}`} active={mm === m} onPress={() => setTime(h12, m, pm)} />
+              ))}
+              <Chip label="AM" active={!pm} onPress={() => setTime(h12, mm, false)} />
+              <Chip label="PM" active={pm} onPress={() => setTime(h12, mm, true)} />
+            </Row>
+          </View>
+        ) : (
+          <View style={styles.preview}>
+            <Text style={styles.previewText}>“{preview}”</Text>
+          </View>
+        )}
       </Card>
 
       <Card style={{ gap: space(3) }}>
-        <Toggle title="Push notification" value={r.push} onChange={(push) => update({ push })} />
-        {r.push && push ? (
-          <View style={{ gap: space(2) }}>
-            <Body muted style={{ fontSize: 13, color: push === 'on' ? colors.latte : colors.textMuted }}>
-              {push === 'on' ? '✓ ' : ''}
-              {PUSH_HELP[push]}
-            </Body>
-            {push === 'off' ? (
-              <Button
-                small
-                variant="secondary"
-                icon="notifications-outline"
-                title="Turn on notifications for this phone"
-                loading={busy}
-                onPress={async () => {
-                  setBusy(true);
-                  setErr(null);
-                  try {
-                    await enablePush();
-                    setPush(await pushState());
-                  } catch (e) {
-                    setErr((e as Error).message);
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              />
-            ) : null}
-          </View>
-        ) : null}
-        <Divider />
-        <Toggle title="Email" value={r.email && emailReady} disabled={!emailReady} onChange={(email) => update({ email })} />
-        <Body muted style={{ fontSize: 13 }}>
-          {emailReady ? 'Sent to the email you sign in with.' : 'Email reminders are coming soon — push works now.'}
-        </Body>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Text style={styles.title}>This week</Text>
+          <Text style={styles.sub}>
+            {Math.min(done, perWeek)} of {perWeek} · {left} day{left === 1 ? '' : 's'} left
+          </Text>
+        </Row>
+        <Row gap={1.5}>
+          {Array.from({ length: Math.max(perWeek, 1) }).map((_, i) => (
+            <View key={i} style={[styles.bar, i < done && { backgroundColor: colors.latte }]} />
+          ))}
+        </Row>
       </Card>
 
-      <Card style={{ gap: space(2) }}>
-        <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.cream }}>Rest day</Text>
-        <Body muted style={{ fontSize: 13 }}>
-          {restToday
-            ? 'Today is a rest day — no reminder tonight. Recovery counts.'
-            : 'Taking today off on purpose? Skip tonight’s reminder.'}
-        </Body>
-        <Button
-          small
-          variant={restToday ? 'ghost' : 'secondary'}
-          icon={restToday ? 'arrow-undo-outline' : 'moon-outline'}
-          title={restToday ? 'Undo rest day' : 'Rest day today'}
-          onPress={() => setRestDay(!restToday).catch((e) => setErr((e as Error).message))}
+      <Card style={{ paddingVertical: space(1) }}>
+        <Toggle first title="Push" sub={push ? PUSH_HELP[push] : undefined} value={r.push} onChange={(v) => update({ push: v })} />
+        {r.push && push === 'off' ? (
+          <Button
+            small
+            variant="secondary"
+            icon="notifications-outline"
+            title="Turn on for this phone"
+            loading={busy}
+            style={{ marginBottom: space(3) }}
+            onPress={async () => {
+              setBusy(true);
+              setErr(null);
+              try {
+                await enablePush();
+                setPush(await pushState());
+              } catch (e) {
+                setErr((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+        ) : null}
+        <Toggle
+          title="Email"
+          sub={emailReady ? 'Same time, to your sign-in email' : 'Email reminders are coming soon — push works now.'}
+          value={r.email && emailReady}
+          disabled={!emailReady}
+          onChange={(email) => update({ email })}
         />
       </Card>
+
+      {restToday ? (
+        <Card>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Text style={styles.title}>Rest day today</Text>
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setRestDay(false).catch((e) => setErr((e as Error).message))}>
+              <Text style={styles.link}>Undo</Text>
+            </Pressable>
+          </Row>
+        </Card>
+      ) : canRestToday(done, perWeek) ? (
+        <Card>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Text style={styles.title}>Resting today?</Text>
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setRestDay(true).catch((e) => setErr((e as Error).message))}>
+              <Text style={styles.link}>Mark rest day</Text>
+            </Pressable>
+          </Row>
+        </Card>
+      ) : null}
 
       {err ? <Body style={{ color: colors.sand, fontSize: 13 }}>{err}</Body> : null}
     </Screen>
@@ -149,18 +198,25 @@ export default function Reminders() {
 
 function Toggle({
   title,
+  sub,
   value,
   onChange,
   disabled,
+  first,
 }: {
   title: string;
+  sub?: string;
   value: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
+  first?: boolean;
 }) {
   return (
-    <Row style={{ justifyContent: 'space-between' }}>
-      <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 15, color: disabled ? colors.textMuted : colors.cream }}>{title}</Text>
+    <Row style={[{ justifyContent: 'space-between', paddingVertical: space(3.5), gap: space(3) }, !first && styles.line]}>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.title, disabled && { color: colors.textMuted }]}>{title}</Text>
+        {sub ? <Text style={styles.sub}>{sub}</Text> : null}
+      </View>
       <Switch
         value={value}
         onValueChange={onChange}
@@ -174,25 +230,16 @@ function Toggle({
   );
 }
 
-function Stepper({ icon, label, onPress }: { icon: 'add' | 'remove'; label: string; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityLabel={label}
-      hitSlop={8}
-      style={{
-        width: 44,
-        height: 44,
-        borderRadius: radius.pill,
-        borderWidth: 1,
-        borderColor: colors.line,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Icon name={icon} size={20} color={colors.cream} />
-    </Pressable>
-  );
-}
-
-const label = { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.textMuted, letterSpacing: 0.4 } as const;
+const styles = StyleSheet.create({
+  boneSmall: { fontFamily: fonts.body, fontSize: 13, color: colors.onBoneMuted },
+  time: { fontFamily: fonts.display, fontSize: 44, color: colors.onBone },
+  editBtn: { backgroundColor: colors.card, borderRadius: radius.pill, paddingHorizontal: space(4), paddingVertical: space(2.5) },
+  editBtnText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.cream },
+  preview: { backgroundColor: 'rgba(111,95,77,0.12)', borderRadius: radius.md, padding: space(3) },
+  previewText: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.onBone },
+  title: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.cream },
+  sub: { fontFamily: fonts.body, fontSize: 13, color: colors.textMuted, marginTop: 2 },
+  bar: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.bgRaised },
+  line: { borderTopWidth: 1, borderTopColor: colors.line },
+  link: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.cream, textDecorationLine: 'underline' },
+});
