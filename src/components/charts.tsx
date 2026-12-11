@@ -124,7 +124,7 @@ export function Bars({
   height = 110,
   goal,
   color = colors.mocha,
-  highlight = colors.olive,
+  highlight = colors.latte,
 }: {
   data: { label: string; value: number }[];
   width: number;

@@ -2,10 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
-import Svg, { Defs, Pattern, Rect } from 'react-native-svg';
 import {
   ActivityIndicator,
-  ImageBackground,
   Platform,
   Pressable,
   ScrollView,
@@ -24,8 +22,31 @@ import { appendDictation, useDictation } from '../voice';
 import { MicButton, VoiceStatus } from './VoiceButton';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
+/** Text colours for the surface underneath: light ink on espresso, espresso ink on bone cards. */
+const InkContext = React.createContext(false);
+export const ink = {
+  dark: { text: colors.text, muted: colors.textMuted, faint: colors.textFaint, accent: colors.latte },
+  bone: { text: colors.onBone, muted: colors.onBoneMuted, faint: colors.onBoneMuted, accent: colors.onBone },
+};
+/** Colours to use for text and icons drawn inside the nearest card. */
+/** True when drawn inside a bone card. */
+export const useOnBone = () => React.useContext(InkContext);
+export const useInk = () => (React.useContext(InkContext) ? ink.bone : ink.dark);
+const LIGHT: Record<string, string> = {
+  [colors.latte]: colors.onBone,
+  [colors.text]: colors.onBone,
+  [colors.textMuted]: colors.onBoneMuted,
+  [colors.textFaint]: colors.onBoneMuted,
+  [colors.sand]: colors.onBoneMuted,
+};
+/** On a bone card, swaps light theme colours for their espresso equivalents. */
+const useInkify = () => {
+  const onBone = React.useContext(InkContext);
+  return (c: string) => (onBone ? (LIGHT[c] ?? c) : c);
+};
 export const Icon = ({ name, size = 20, color = colors.text }: { name: IconName; size?: number; color?: string }) => (
-  <Ionicons name={name} size={size} color={color} />
+  <Ionicons name={name} size={size} color={useInkify()(color)} />
 );
 
 export const tap = () => {
@@ -68,20 +89,16 @@ export const Row = ({ children, style, gap = 3 }: { children: React.ReactNode; s
 );
 
 // ---------- Type ----------
-export const Eyebrow = ({
-  children,
-  color = colors.latte,
-  style,
-}: {
-  children: React.ReactNode;
-  color?: string;
-  style?: StyleProp<TextStyle>;
-}) => <Text style={[styles.eyebrow, { color }, style]}>{children}</Text>;
+export const Eyebrow = ({ children, color, style }: { children: React.ReactNode; color?: string; style?: StyleProp<TextStyle> }) => {
+  const c = useInk();
+  const fix = useInkify();
+  return <Text style={[styles.eyebrow, { color: color ? fix(color) : c.accent }, style]}>{children}</Text>;
+};
 export const Display = ({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) => (
-  <Text style={[styles.display, style]}>{children}</Text>
+  <Text style={[styles.display, { color: useInk().text }, style]}>{children}</Text>
 );
 export const H2 = ({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) => (
-  <Text style={[styles.h2, style]}>{children}</Text>
+  <Text style={[styles.h2, { color: useInk().text }, style]}>{children}</Text>
 );
 export const Body = ({
   children,
@@ -93,67 +110,54 @@ export const Body = ({
   muted?: boolean;
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
-}) => (
-  <Text numberOfLines={numberOfLines} style={[styles.body, muted && { color: colors.textMuted }, style]}>
-    {children}
-  </Text>
-);
+}) => {
+  const c = useInk();
+  return (
+    <Text numberOfLines={numberOfLines} style={[styles.body, { color: muted ? c.muted : c.text }, style]}>
+      {children}
+    </Text>
+  );
+};
 export const Italic = ({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) => (
-  <Text style={[{ fontFamily: fonts.displayItalic, color: colors.latte }, style]}>{children}</Text>
+  <Text style={[{ fontFamily: fonts.displayItalic, color: useInk().accent }, style]}>{children}</Text>
 );
 
 // ---------- Surfaces ----------
-// Tones: plain card, cocoa/mocha gradients, croc leather texture, cocoa cabana stripes.
-export type Tone = 'default' | 'cocoa' | 'mocha' | 'croc' | 'tortoise' | 'satin' | 'stripe';
-// Swap these files to change the textures — any image works.
-const TEXTURES = {
-  croc: require('../../assets/textures/croc.jpg'),
-  tortoise: require('../../assets/textures/tortoise.jpg'),
-  satin: require('../../assets/textures/satin.jpg'),
-};
+// Plain espresso cards. Each main screen gets one bone card (espresso ink); challenges are burgundy.
+export type Tone = 'default' | 'bone' | 'burgundy';
 
 export function Card({
   children,
   tone = 'default',
   style,
   onPress,
+  accessibilityLabel,
 }: {
   children: React.ReactNode;
   tone?: Tone;
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;
+  accessibilityLabel?: string;
 }) {
   let inner: React.ReactNode;
-  if (tone === 'croc' || tone === 'tortoise' || tone === 'satin') {
+  if (tone === 'bone') {
     inner = (
-      <ImageBackground source={TEXTURES[tone]} resizeMode="cover" style={[styles.card, styles.textured, style]}>
-        <LinearGradient
-          colors={tone === 'croc' ? ['rgba(20,13,11,0.35)', 'rgba(20,13,11,0.7)'] : ['rgba(20,13,11,0.45)', 'rgba(20,13,11,0.78)']}
-          style={StyleSheet.absoluteFill}
-        />
-        {children}
-      </ImageBackground>
+      <LinearGradient colors={gradients.bone} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.card, styles.bone, style]}>
+        <InkContext.Provider value>{children}</InkContext.Provider>
+      </LinearGradient>
     );
-  } else if (tone === 'stripe') {
-    inner = (
-      <View style={[styles.card, styles.textured, { backgroundColor: colors.cocoaDeep }, style]}>
-        <Stripes />
-        <LinearGradient colors={['rgba(29,21,19,0.25)', 'rgba(29,21,19,0.75)']} style={StyleSheet.absoluteFill} />
-        {children}
-      </View>
-    );
-  } else if (tone === 'default') {
-    inner = <View style={[styles.card, style]}>{children}</View>;
   } else {
     inner = (
-      <LinearGradient colors={gradients[tone]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.card, styles.textured, style]}>
-        {children}
-      </LinearGradient>
+      <View style={[styles.card, tone === 'burgundy' && styles.burgundy, style]}>
+        <InkContext.Provider value={false}>{children}</InkContext.Provider>
+      </View>
     );
   }
   if (!onPress) return inner;
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       onPress={() => {
         tap();
         onPress();
@@ -162,21 +166,6 @@ export function Card({
     >
       {inner}
     </Pressable>
-  );
-}
-
-/** Cocoa cabana stripes, drawn as SVG so they stay crisp at any size. */
-function Stripes() {
-  return (
-    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-      <Defs>
-        <Pattern id="cabana" patternUnits="userSpaceOnUse" width={28} height={10}>
-          <Rect x={0} y={0} width={14} height={10} fill={colors.cocoa} />
-          <Rect x={14} y={0} width={14} height={10} fill={colors.cocoaDeep} />
-        </Pattern>
-      </Defs>
-      <Rect x={0} y={0} width="100%" height="100%" fill="url(#cabana)" />
-    </Svg>
   );
 }
 
@@ -190,7 +179,7 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
     <Row style={{ justifyContent: 'space-between', marginTop: space(7), marginBottom: space(3) }}>
       <H2>{title}</H2>
       {action ? (
-        <Pressable onPress={onAction} hitSlop={10}>
+        <Pressable onPress={onAction} hitSlop={10} accessibilityRole="button" accessibilityLabel={action}>
           <Text style={styles.link}>{action}</Text>
         </Pressable>
       ) : null}
@@ -218,7 +207,17 @@ export function Button({
   style?: StyleProp<ViewStyle>;
   small?: boolean;
 }) {
-  const fg = variant === 'primary' ? colors.bg : variant === 'danger' ? colors.danger : colors.text;
+  const onBone = React.useContext(InkContext);
+  const fg =
+    variant === 'primary'
+      ? onBone
+        ? colors.cream
+        : colors.bg
+      : variant === 'danger'
+        ? colors.danger
+        : onBone
+          ? colors.onBone
+          : colors.text;
   const content = (
     <Row gap={2} style={{ justifyContent: 'center' }}>
       {loading ? <ActivityIndicator color={fg} /> : icon ? <Icon name={icon} size={small ? 16 : 18} color={fg} /> : null}
@@ -238,7 +237,9 @@ export function Button({
       }}
       style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }, style]}
     >
-      {variant === 'primary' ? (
+      {variant === 'primary' && onBone ? (
+        <View style={[...base, { backgroundColor: colors.card }]}>{content}</View>
+      ) : variant === 'primary' ? (
         <LinearGradient colors={gradients.latte} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={base}>
           {content}
         </LinearGradient>
@@ -246,7 +247,10 @@ export function Button({
         <View
           style={[
             ...base,
-            variant === 'secondary' && { backgroundColor: colors.cardSoft, borderWidth: 1, borderColor: colors.line },
+            variant === 'secondary' &&
+              (onBone
+                ? { borderWidth: 1.5, borderColor: 'rgba(43,33,28,0.3)' }
+                : { backgroundColor: colors.cardSoft, borderWidth: 1, borderColor: colors.line }),
             variant === 'ghost' && { backgroundColor: 'transparent' },
             variant === 'danger' && { borderWidth: 1, borderColor: 'rgba(196,106,94,0.4)' },
           ]}
@@ -265,11 +269,12 @@ export function Chip({ label, active, onPress, icon }: { label: string; active?:
         tap();
         onPress?.();
       }}
-      style={[styles.chip, active && { backgroundColor: colors.burgundy, borderColor: 'rgba(216,193,166,0.45)' }]}
+      accessibilityState={{ selected: !!active }}
+      style={[styles.chip, active && { backgroundColor: colors.latte, borderColor: colors.latte }]}
     >
       <Row gap={1.5}>
-        {icon ? <Icon name={icon} size={14} color={active ? colors.cream : colors.textMuted} /> : null}
-        <Text style={[styles.chipText, active && { color: colors.cream }]}>{label}</Text>
+        {icon ? <Icon name={icon} size={14} color={active ? colors.onBone : colors.textMuted} /> : null}
+        <Text style={[styles.chipText, active && { color: colors.onBone, fontFamily: fonts.bodyBold }]}>{label}</Text>
       </Row>
     </Pressable>
   );
@@ -319,16 +324,46 @@ export function Field({
   );
 }
 
-export function Stat({ label, value, unit, icon }: { label: string; value: string; unit?: string; icon?: IconName }) {
+export function Stat({
+  label,
+  value,
+  unit,
+  icon,
+  onInfo,
+  infoOpen,
+}: {
+  label: string;
+  value: string;
+  unit?: string;
+  icon?: IconName;
+  /** Shows a small info button next to the label; the caller shows the explanation. */
+  onInfo?: () => void;
+  infoOpen?: boolean;
+}) {
+  const c = useInk();
   return (
     <View style={{ flex: 1, gap: space(1) }}>
       <Row gap={1.5}>
-        {icon ? <Icon name={icon} size={13} color={colors.textMuted} /> : null}
-        <Text style={styles.label}>{label}</Text>
+        {icon ? <Icon name={icon} size={13} color={c.muted} /> : null}
+        <Text style={[styles.label, { color: c.muted }]}>{label}</Text>
+        {onInfo ? (
+          <Pressable
+            onPress={() => {
+              tap();
+              onInfo();
+            }}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={`What is ${label}?`}
+            accessibilityState={{ expanded: !!infoOpen }}
+          >
+            <Icon name={infoOpen ? 'information-circle' : 'information-circle-outline'} size={15} color={c.muted} />
+          </Pressable>
+        ) : null}
       </Row>
-      <Text style={styles.statValue}>
+      <Text style={[styles.statValue, { color: c.text }]}>
         {value}
-        {unit ? <Text style={styles.statUnit}> {unit}</Text> : null}
+        {unit ? <Text style={[styles.statUnit, { color: c.muted }]}> {unit}</Text> : null}
       </Text>
     </View>
   );
@@ -358,7 +393,8 @@ const styles = StyleSheet.create({
   h2: { fontFamily: fonts.display, fontSize: 24, color: colors.cream },
   body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: colors.text },
   link: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.latte },
-  textured: { borderColor: 'rgba(232,214,194,0.10)' },
+  bone: { borderColor: 'transparent' },
+  burgundy: { backgroundColor: colors.burgundyDeep, borderColor: 'rgba(232,214,194,0.12)' },
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,

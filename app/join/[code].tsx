@@ -38,7 +38,7 @@ export default function JoinFromLink() {
       <Display style={{ marginTop: space(2) }}>
         Join the <Italic>challenge.</Italic>
       </Display>
-      <Card tone="croc" style={{ marginTop: space(6), gap: space(3) }}>
+      <Card tone="burgundy" style={{ marginTop: space(6), gap: space(3) }}>
         <H2>Code {String(code ?? '').toUpperCase()}</H2>
         {err ? (
           <Body style={{ color: colors.sand }}>{err}</Body>

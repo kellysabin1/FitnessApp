@@ -62,21 +62,21 @@ export default function You() {
   const toggleGoal = (g: Goal) => s.updateProfile({ goals: p.goals.includes(g) ? p.goals.filter((x) => x !== g) : [...p.goals, g] });
 
   return (
-    <Screen>
+    <Screen padTop={false}>
       <Eyebrow>You</Eyebrow>
       <Display style={{ marginTop: space(2) }}>
         Your <Italic>profile.</Italic>
       </Display>
 
       {socialEnabled() ? (
-        <Card tone="croc" style={{ marginTop: space(6) }} onPress={() => router.push('/account')}>
+        <Card tone="bone" style={{ marginTop: space(6) }} onPress={() => router.push('/account')}>
           <Row style={{ justifyContent: 'space-between' }}>
             <View style={{ flex: 1 }}>
               <Eyebrow color={colors.latte}>Account</Eyebrow>
-              <Text style={styles.connTitle}>
+              <Text style={[styles.connTitle, { color: colors.onBone }]}>
                 {s.account?.username ? `@${s.account.username}` : s.account ? 'Finish your profile' : 'Create an account'}
               </Text>
-              <Text style={styles.connSub}>
+              <Text style={[styles.connSub, { color: colors.onBoneMuted }]}>
                 {s.account ? 'Friends, challenges and cloud backup' : 'Add friends, join challenges and back up your workouts'}
               </Text>
             </View>

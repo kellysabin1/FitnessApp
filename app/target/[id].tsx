@@ -151,7 +151,7 @@ export default function TargetScreen() {
           {describeTarget(t, units)}
         </Body>
 
-        <Card tone="croc" style={{ marginTop: space(5) }}>
+        <Card tone="bone" style={{ marginTop: space(5) }}>
           <Row gap={4}>
             {t.kind === 'steps' || t.kind === 'workouts' ? null : (
               <Stat label="Start" value={fmtTargetValue(t, t.startValue, units)} unit={unit} />
@@ -165,8 +165,8 @@ export default function TargetScreen() {
           </Row>
           <ProgressBar progress={st.progress} expected={t.status === 'active' ? st.expected : undefined} />
           <Row style={{ justifyContent: 'space-between', marginTop: space(2) }}>
-            <Text style={small}>{Math.round(st.progress * 100)}% of the way</Text>
-            <Text style={small}>
+            <Text style={smallOnBone}>{Math.round(st.progress * 100)}% of the way</Text>
+            <Text style={smallOnBone}>
               {t.status === 'active'
                 ? `${st.daysLeft} day${st.daysLeft === 1 ? '' : 's'} left · by ${fmtDate(t.endDate)}`
                 : t.status === 'done'
@@ -175,7 +175,7 @@ export default function TargetScreen() {
             </Text>
           </Row>
           {t.status === 'active' && st.current != null && !st.reached && st.expected > 0 && st.expected < 1 ? (
-            <Text style={[small, { marginTop: space(2) }]}>
+            <Text style={[smallOnBone, { marginTop: space(2) }]}>
               The tick marks where you’d be on a steady pace.{' '}
               {st.onTrack ? 'You’re keeping up.' : 'You’re a little behind — the plan below can help.'}
             </Text>
@@ -183,7 +183,7 @@ export default function TargetScreen() {
         </Card>
 
         {fresh ? (
-          <Card tone="satin" style={{ marginTop: space(3) }}>
+          <Card style={{ marginTop: space(3) }}>
             <Body style={{ fontSize: 14 }}>Target set. Want your coach to map out how to get there?</Body>
           </Card>
         ) : null}
@@ -267,7 +267,7 @@ export default function TargetScreen() {
 
         <SectionHeader title="Your plan" />
         {t.plan ? (
-          <Card tone="stripe" style={{ gap: space(3) }}>
+          <Card style={{ gap: space(3) }}>
             <Row gap={2}>
               <Icon name="sparkles" size={16} color={colors.latte} />
               <Eyebrow color={colors.latte}>From your coach · {fmtDate(t.plan.generatedAt.slice(0, 10))}</Eyebrow>
@@ -299,7 +299,7 @@ export default function TargetScreen() {
                   Step goal: {t.plan.stepGoal.toLocaleString()} / day
                 </Body>
                 {stepGoal === t.plan.stepGoal ? (
-                  <Text style={[small, { color: colors.olive }]}>In use ✓</Text>
+                  <Text style={[small, { color: colors.latte }]}>In use ✓</Text>
                 ) : (
                   <Button small variant="secondary" title="Use this" onPress={() => updateProfile({ stepGoal: t.plan!.stepGoal! })} />
                 )}
@@ -413,4 +413,5 @@ export default function TargetScreen() {
 }
 
 const small = { fontFamily: fonts.body, fontSize: 12, color: colors.textMuted } as const;
+const smallOnBone = { ...small, color: colors.onBoneMuted } as const;
 const label = { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.textMuted, letterSpacing: 0.4 } as const;

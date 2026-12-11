@@ -16,6 +16,7 @@ import { exerciseLabel, saveToCoachFolder, startPlannedWorkout, toPlanned } from
 import { checkCoachAccess, type CoachAccess, isCoachConfigured, usesAccountForCoach } from '@/src/api';
 import { router, useFocusEffect } from 'expo-router';
 import { colors, fonts, gradients, radius, space } from '@/src/theme';
+import { TopBar } from '@/src/components/ProfileAvatar';
 
 const PROMPTS = [
   'Help me set a target for my goals',
@@ -102,7 +103,9 @@ export default function Coach() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <Eyebrow>Your coach</Eyebrow>
+          <TopBar>
+            <Eyebrow>Your coach</Eyebrow>
+          </TopBar>
           <Display style={{ marginTop: space(2) }}>
             Trainer in <Italic>your pocket.</Italic>
           </Display>
@@ -114,7 +117,7 @@ export default function Coach() {
           </View>
 
           {/* Plan */}
-          <Card tone="satin" style={{ marginTop: space(6) }}>
+          <Card style={{ marginTop: space(6) }}>
             <Row style={{ justifyContent: 'space-between' }}>
               <Row gap={2}>
                 <Icon name="sparkles" size={15} color={colors.latte} />
@@ -315,6 +318,8 @@ export default function Coach() {
           />
           <Dictate onText={(spoken) => setText((t) => appendDictation(t, spoken))} label="a message" />
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send message"
             onPress={() => send(text)}
             disabled={!text.trim() || sending}
             style={[styles.send, (!text.trim() || sending) && { opacity: 0.4 }]}
@@ -365,11 +370,13 @@ function CoachConsent({ insetTop }: { insetTop: number }) {
   return (
     <LinearGradient colors={gradients.screen} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingTop: insetTop + space(4), paddingHorizontal: space(5), paddingBottom: space(28) }}>
-        <Eyebrow>Your coach</Eyebrow>
+        <TopBar>
+          <Eyebrow>Your coach</Eyebrow>
+        </TopBar>
         <Display style={{ marginTop: space(2) }}>
           Before we <Italic>start.</Italic>
         </Display>
-        <Card tone="satin" style={{ marginTop: space(6), gap: space(3) }}>
+        <Card style={{ marginTop: space(6), gap: space(3) }}>
           <CoachConsentBody />
           <Body muted style={{ fontSize: 13 }}>
             Not now? Everything else in rep. works without it.
@@ -386,11 +393,13 @@ function CoachNotSetUp({ insetTop, variant, username }: { insetTop: number; vari
   return (
     <LinearGradient colors={gradients.screen} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingTop: insetTop + space(4), paddingHorizontal: space(5), paddingBottom: space(28) }}>
-        <Eyebrow>Your coach</Eyebrow>
+        <TopBar>
+          <Eyebrow>Your coach</Eyebrow>
+        </TopBar>
         <Display style={{ marginTop: space(2) }}>
           Trainer in <Italic>your pocket.</Italic>
         </Display>
-        <Card tone="satin" style={{ marginTop: space(6), gap: space(3) }}>
+        <Card style={{ marginTop: space(6), gap: space(3) }}>
           <Row gap={2}>
             <Icon name="lock-closed-outline" size={15} color={colors.latte} />
             <Eyebrow color={colors.latte}>{v.eyebrow}</Eyebrow>

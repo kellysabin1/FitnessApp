@@ -92,7 +92,7 @@ export default function Reminders() {
         <Toggle title="Push notification" value={r.push} onChange={(push) => update({ push })} />
         {r.push && push ? (
           <View style={{ gap: space(2) }}>
-            <Body muted style={{ fontSize: 13, color: push === 'on' ? colors.olive : colors.textMuted }}>
+            <Body muted style={{ fontSize: 13, color: push === 'on' ? colors.latte : colors.textMuted }}>
               {push === 'on' ? '✓ ' : ''}
               {PUSH_HELP[push]}
             </Body>
@@ -166,7 +166,7 @@ function Toggle({
         onValueChange={onChange}
         disabled={disabled}
         accessibilityLabel={title}
-        trackColor={{ false: colors.bgRaised, true: colors.olive }}
+        trackColor={{ false: colors.bgRaised, true: colors.burgundy }}
         thumbColor={colors.cream}
         {...({ activeThumbColor: colors.cream } as object)}
       />

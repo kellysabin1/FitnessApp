@@ -27,6 +27,7 @@ import { finished, lastNDates, latestBody, workoutVolumeKg } from '@/src/stats';
 import { GOAL_LABEL, healthForDate, todayKey, useStore } from '@/src/store';
 import { colors, fonts, space } from '@/src/theme';
 import { displayWeight, kgToLb, weightLabel } from '@/src/units';
+import { TopBar } from '@/src/components/ProfileAvatar';
 
 const RANGES = [
   { label: '4W', days: 28 },
@@ -150,7 +151,9 @@ export default function Progress() {
 
   return (
     <Screen>
-      <Eyebrow>Progress</Eyebrow>
+      <TopBar>
+        <Eyebrow>Progress</Eyebrow>
+      </TopBar>
       <Display style={{ marginTop: space(2) }}>
         Proof it’s <Italic>working.</Italic>
       </Display>
@@ -312,7 +315,7 @@ export default function Progress() {
         </View>
         <ChartCard
           title="Workouts per week"
-          subtitle={`Goal ${s.profile.daysPerWeek} a week · olive = goal hit`}
+          subtitle={`Goal ${s.profile.daysPerWeek} a week · bone = goal hit`}
           table={a.weeks.map((x) => [`Week of ${weekLabel(x.week)}`, String(x.workouts)])}
         >
           <Columns
@@ -642,7 +645,7 @@ export default function Progress() {
           <Body muted style={{ fontSize: 13, marginBottom: space(3) }}>
             Sleep, last 14 nights (h)
           </Body>
-          <Bars data={sleep} width={chartW} goal={7.5} color={colors.mocha} highlight={colors.olive} height={90} />
+          <Bars data={sleep} width={chartW} goal={7.5} color={colors.mocha} highlight={colors.latte} height={90} />
           {hrv.length > 1 ? (
             <>
               <Body muted style={{ fontSize: 13, marginTop: space(6), marginBottom: space(3) }}>

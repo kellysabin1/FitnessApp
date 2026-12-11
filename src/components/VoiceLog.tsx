@@ -146,7 +146,7 @@ export function VoiceLog({ showOpen = true }: { showOpen?: boolean }) {
             backgroundColor: 'rgba(107,105,71,0.25)',
           }}
         >
-          <Icon name="checkmark-circle" size={18} color={colors.olive} />
+          <Icon name="checkmark-circle" size={18} color={colors.latte} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.cream }}>
               {result.startedWorkout ? 'Started a workout · ' : 'Added · '}

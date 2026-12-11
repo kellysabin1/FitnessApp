@@ -58,13 +58,13 @@ export function DailyTasks({ c, compact, onChanged }: { c: Challenge; compact?: 
                 height: 24,
                 borderRadius: 12,
                 borderWidth: 1,
-                borderColor: on ? colors.olive : colors.line,
-                backgroundColor: on ? colors.olive : 'transparent',
+                borderColor: on ? colors.latte : colors.line,
+                backgroundColor: on ? colors.latte : 'transparent',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              {on ? <Icon name="checkmark" size={14} color={colors.cream} /> : null}
+              {on ? <Icon name="checkmark" size={14} color={colors.onBone} /> : null}
             </View>
             <Text style={{ flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14, color: on ? colors.textMuted : colors.cream }}>{t}</Text>
             <Text style={{ fontFamily: fonts.body, fontSize: 12, color: colors.textFaint }}>+{TASK_POINTS}</Text>

@@ -14,10 +14,10 @@ export function UpNextCard({ style }: { style?: object }) {
   const nxt = upNext(split, workouts);
   if (!nxt) return null;
   return (
-    <Card tone="croc" style={style}>
+    <Card tone="bone" style={style}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Eyebrow color={colors.latte}>Up next · {split.name}</Eyebrow>
-        <Text style={{ fontFamily: fonts.body, fontSize: 12, color: colors.textMuted }}>
+        <Text style={{ fontFamily: fonts.body, fontSize: 12, color: colors.onBoneMuted }}>
           {nxt.index + 1} of {split.workouts.length}
         </Text>
       </Row>

@@ -1,5 +1,5 @@
 // rep. design tokens — chocolate, cocoa, espresso, latte.
-// Inspired by: giraffe & croc textures, cocoa cabana stripes, a tiny latte line-heart.
+// Espresso pages, one bone card per screen, burgundy for challenges and accents. No textures.
 export const colors = {
   bg: '#1E1714', // deep espresso
   bgRaised: '#251C18',
@@ -15,7 +15,6 @@ export const colors = {
 
   burgundy: '#633A38', // Oxide — secondary accent
   burgundyDeep: '#3A2120',
-  olive: '#6B6947', // Burnt Olive — 'done' moments
   taupe: '#A99B88', // taupe stone
   brass: '#A58A61', // Muted Brass — tiny details only (PRs)
 
@@ -26,7 +25,11 @@ export const colors = {
   cream: '#E8E0D2',
   text: '#E8E0D2',
   textMuted: 'rgba(232, 224, 210, 0.62)',
-  textFaint: 'rgba(232, 224, 210, 0.36)',
+  textFaint: 'rgba(232, 224, 210, 0.58)', // ≥4.5:1 on cards (WCAG AA)
+
+  // Ink for text on bone cards
+  onBone: '#2B211C',
+  onBoneMuted: '#6F5F4D',
 
   danger: '#B97563',
 };
@@ -36,6 +39,7 @@ export const gradients = {
   cocoa: ['#4A3329', '#2E211B'] as const,
   mocha: ['#5C3A27', '#35221A'] as const,
   latte: ['#EEE7DB', '#D6CCBC'] as const,
+  bone: ['#EEE7DB', '#CFC5B4'] as const,
 };
 
 export const fonts = {

@@ -1,5 +1,5 @@
 // Chart building blocks for the Progress page. One quiet visual language: bone marks on espresso, thin
-// lines, 4px rounded bar ends on a single baseline, brass only for PRs, olive only for "goal hit".
+// lines, 4px rounded bar ends on a single baseline, brass only for PRs, bone only for "goal hit".
 // Every chart can be tapped to read a value, and every card can switch to a plain table of the numbers.
 import { type ReactNode, useState } from 'react';
 import { type GestureResponderEvent, Pressable, Text, View } from 'react-native';
@@ -13,7 +13,7 @@ const GRID = 'rgba(232, 224, 210, 0.10)';
 const MARK = colors.latte;
 const MUTED_MARK = '#94816F';
 const PR = colors.brass;
-const GOOD = colors.olive;
+const GOOD = colors.latte;
 
 // ───────────────────────── Card wrapper ─────────────────────────
 
@@ -135,7 +135,7 @@ export function Columns({
   data: { label: string; value: number; tip: string; pr?: boolean }[];
   width: number;
   height?: number;
-  /** dashed reference line; bars at or above it turn olive */
+  /** dashed reference line; bars at or above it turn bone */
   goal?: number;
   goalLabel?: string;
   format: (n: number) => string;

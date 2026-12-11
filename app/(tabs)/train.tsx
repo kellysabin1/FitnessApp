@@ -10,6 +10,7 @@ import { byGoals } from '@/src/splits';
 import { UpNextCard } from '@/src/components/UpNext';
 import { displayWeight, weightLabel } from '@/src/units';
 import { VoiceLog } from '@/src/components/VoiceLog';
+import { TopBar } from '@/src/components/ProfileAvatar';
 
 export default function Train() {
   const s = useStore();
@@ -25,7 +26,9 @@ export default function Train() {
 
   return (
     <Screen>
-      <Eyebrow>Train</Eyebrow>
+      <TopBar>
+        <Eyebrow>Train</Eyebrow>
+      </TopBar>
       <Display style={{ marginTop: space(2) }}>
         Lift, flow, <Italic>repeat.</Italic>
       </Display>
@@ -95,7 +98,7 @@ export default function Train() {
         {byGoals(TEMPLATES, s.profile.goals).map((t) => {
           const rec = (t.goals ?? []).some((g) => s.profile.goals.includes(g));
           return (
-            <Card key={t.title} tone={t.tone} onPress={() => startFromTemplate(t)}>
+            <Card key={t.title} onPress={() => startFromTemplate(t)}>
               {rec ? (
                 <Eyebrow color={colors.latte} style={{ marginBottom: space(1) }}>
                   Recommended for your goals

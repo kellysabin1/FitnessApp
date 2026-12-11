@@ -69,6 +69,16 @@ export function workoutsThisWeek(workouts: Workout[]) {
   return finished(workouts).filter((w) => new Date(w.startedAt) >= start).length;
 }
 
+/** Days left in this week (Monday start), counting today. */
+export function daysLeftInWeek(now = new Date()) {
+  return 7 - ((now.getDay() + 6) % 7);
+}
+
+/** A rest day today only works if the days after it still fit the rest of this week's workouts. */
+export function canRestToday(doneThisWeek: number, perWeek: number, now = new Date()) {
+  return daysLeftInWeek(now) - 1 >= Math.max(0, perWeek - doneThisWeek);
+}
+
 /** Consecutive weeks (including this one) with at least one finished workout. */
 export function weekStreak(workouts: Workout[]) {
   const weeks = new Set(finished(workouts).map((w) => weekKey(new Date(w.startedAt))));

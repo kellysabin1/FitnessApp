@@ -98,7 +98,7 @@ export default function YourData() {
         </Row>
       </Card>
 
-      {msg ? <Body style={{ fontSize: 14, color: msg.ok ? colors.olive : colors.sand }}>{msg.text}</Body> : null}
+      {msg ? <Body style={{ fontSize: 14, color: msg.ok ? colors.latte : colors.sand }}>{msg.text}</Body> : null}
 
       <Card style={{ gap: space(3), borderColor: 'rgba(99,58,56,0.6)' }}>
         <H2 style={{ fontSize: 20 }}>Delete my account</H2>
@@ -150,7 +150,7 @@ export default function YourData() {
 function Agreement({ label: text, on, at, note }: { label: string; on: boolean; at?: string; note?: string }) {
   return (
     <Row gap={3} style={{ alignItems: 'flex-start' }}>
-      <Icon name={on ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={on ? colors.olive : colors.textMuted} />
+      <Icon name={on ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={on ? colors.latte : colors.textMuted} />
       <View style={{ flex: 1 }}>
         <Text style={label}>{text}</Text>
         <Body muted style={{ fontSize: 12 }}>

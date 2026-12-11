@@ -3,13 +3,29 @@ import { Text, View } from 'react-native';
 import { useStore } from '../store';
 import { colors, fonts, radius, space } from '../theme';
 import { describeTarget, fmtTargetValue, type Target, TARGET_KIND_LABEL, targetStatus, targetUnit } from '../training';
-import { Card, Eyebrow, Row } from './ui';
+import { Card, Eyebrow, Row, useOnBone } from './ui';
 
 /** Progress bar with a tick where you'd be "on pace" by now. */
 export function ProgressBar({ progress, expected }: { progress: number; expected?: number }) {
+  const onBone = useOnBone();
   return (
-    <View style={{ height: 8, borderRadius: radius.pill, backgroundColor: colors.bgRaised, overflow: 'visible', marginTop: space(3) }}>
-      <View style={{ width: `${Math.round(progress * 100)}%`, height: 8, borderRadius: radius.pill, backgroundColor: colors.latte }} />
+    <View
+      style={{
+        height: 8,
+        borderRadius: radius.pill,
+        backgroundColor: onBone ? 'rgba(43,33,28,0.13)' : colors.bgRaised,
+        overflow: 'visible',
+        marginTop: space(3),
+      }}
+    >
+      <View
+        style={{
+          width: `${Math.round(progress * 100)}%`,
+          height: 8,
+          borderRadius: radius.pill,
+          backgroundColor: onBone ? colors.burgundy : colors.latte,
+        }}
+      />
       {expected != null && expected > 0 && expected < 1 ? (
         <View
           style={{
@@ -18,7 +34,7 @@ export function ProgressBar({ progress, expected }: { progress: number; expected
             top: -3,
             width: 2,
             height: 14,
-            backgroundColor: colors.sand,
+            backgroundColor: onBone ? colors.onBoneMuted : colors.sand,
             borderRadius: 1,
           }}
         />

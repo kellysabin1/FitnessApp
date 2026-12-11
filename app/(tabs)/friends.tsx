@@ -19,6 +19,7 @@ import {
 } from '@/src/social/api';
 import { todayKey, useStore } from '@/src/store';
 import { colors, fonts, space } from '@/src/theme';
+import { TopBar } from '@/src/components/ProfileAvatar';
 
 export default function Friends() {
   const account = useStore((s) => s.account);
@@ -40,7 +41,7 @@ export default function Friends() {
     return (
       <Screen>
         <Header />
-        <Card tone="croc" style={{ marginTop: space(6), gap: space(3) }}>
+        <Card style={{ marginTop: space(6), gap: space(3) }}>
           <Eyebrow>Built-in accountability</Eyebrow>
           <H2>Add friends, start a challenge, keep each other going.</H2>
           <Body muted>
@@ -64,7 +65,9 @@ export default function Friends() {
 function Header() {
   return (
     <>
-      <Eyebrow>Friends</Eyebrow>
+      <TopBar>
+        <Eyebrow>Friends</Eyebrow>
+      </TopBar>
       <Display style={{ marginTop: space(2) }}>
         Stronger <Italic>together.</Italic>
       </Display>
@@ -134,7 +137,7 @@ function SignedInFriends() {
           <SectionHeader title="Challenge invites" />
           <View style={{ gap: space(3) }}>
             {invites.map((inv) => (
-              <Card key={inv.challenge_id} tone="tortoise" style={{ gap: space(2) }}>
+              <Card key={inv.challenge_id} tone="burgundy" style={{ gap: space(2) }}>
                 <Eyebrow color={colors.latte}>{`From ${inv.invited_by_name || '@' + inv.invited_by_username}`}</Eyebrow>
                 <H2>{inv.name}</H2>
                 <Body muted style={{ fontSize: 13 }}>
@@ -174,7 +177,7 @@ function SignedInFriends() {
       ) : (
         <View style={{ gap: space(3) }}>
           {active.map((c, i) => (
-            <ChallengeCard key={c.id} c={c} tone={i % 2 ? 'satin' : 'croc'} />
+            <ChallengeCard key={c.id} c={c} tone="burgundy" />
           ))}
           <Button title="New challenge" icon="add" variant="secondary" onPress={() => router.push('/challenge-new')} />
         </View>
@@ -199,6 +202,8 @@ function SignedInFriends() {
                   />
                   <Pressable
                     hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Decline request from ${f.other.display_name || '@' + f.other.username}`}
                     onPress={() =>
                       removeFriendship(f)
                         .then(load)
@@ -251,7 +256,7 @@ function SignedInFriends() {
   );
 }
 
-function ChallengeCard({ c, tone }: { c: Challenge; tone: 'croc' | 'satin' | 'default' }) {
+function ChallengeCard({ c, tone }: { c: Challenge; tone: 'burgundy' | 'default' }) {
   const today = todayKey();
   const daysLeft = Math.round((+new Date(c.ends_on + 'T12:00') - +new Date(today + 'T12:00')) / 86400000);
   const notStarted = c.starts_on > today;

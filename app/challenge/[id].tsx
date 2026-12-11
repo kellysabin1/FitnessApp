@@ -168,7 +168,7 @@ export default function ChallengeScreen() {
         {err ? <Body style={{ color: colors.sand, fontSize: 14, marginTop: space(2) }}>{err}</Body> : null}
 
         {/* Invite */}
-        <Card tone="croc" style={{ marginTop: space(5) }}>
+        <Card tone="burgundy" style={{ marginTop: space(5) }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <View>
               <Eyebrow color={colors.latte}>Invite code</Eyebrow>
@@ -336,7 +336,7 @@ export default function ChallengeScreen() {
               {c.plan.map((p) => {
                 const done = donePlan(p.title);
                 return (
-                  <Card key={p.title} tone={done ? 'default' : 'satin'}>
+                  <Card key={p.title}>
                     <Row style={{ justifyContent: 'space-between' }}>
                       <View style={{ flex: 1, marginRight: space(3) }}>
                         <H2 style={{ fontSize: 20 }}>{p.title}</H2>
@@ -346,7 +346,7 @@ export default function ChallengeScreen() {
                       </View>
                       {done ? (
                         <Row gap={1}>
-                          <Icon name="checkmark-circle" color={colors.olive} />
+                          <Icon name="checkmark-circle" color={colors.latte} />
                           <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.textMuted }}>Done</Text>
                         </Row>
                       ) : running ? (

@@ -115,7 +115,7 @@ export default function SplitScreen() {
           {active ? (
             <>
               <Row gap={2}>
-                <Icon name="checkmark-circle" color={colors.olive} />
+                <Icon name="checkmark-circle" color={colors.latte} />
                 <Text style={{ fontFamily: fonts.bodyMedium, color: colors.cream, fontSize: 15 }}>Your active split</Text>
               </Row>
               <Body muted style={{ fontSize: 13 }}>
@@ -158,11 +158,17 @@ export default function SplitScreen() {
                 }}
               />
             ) : (
-              <Card key={w.id} tone={active && nxt?.workout.id === w.id ? 'satin' : 'default'} style={{ padding: space(4) }}>
+              <Card key={w.id} tone={active && nxt?.workout.id === w.id ? 'bone' : 'default'} style={{ padding: space(4) }}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <View style={{ flex: 1 }}>
                     {active && nxt?.workout.id === w.id ? <Eyebrow color={colors.latte}>Up next</Eyebrow> : null}
-                    <Text style={{ fontFamily: fonts.display, fontSize: 21, color: colors.cream }}>
+                    <Text
+                      style={{
+                        fontFamily: fonts.display,
+                        fontSize: 21,
+                        color: active && nxt?.workout.id === w.id ? colors.onBone : colors.cream,
+                      }}
+                    >
                       {i + 1}. {w.title}
                     </Text>
                     {w.focus ? (
@@ -182,9 +188,20 @@ export default function SplitScreen() {
                 </Row>
                 <View style={{ marginTop: space(2), gap: 2 }}>
                   {w.exercises.map((e, k) => (
-                    <Text key={k} style={{ fontFamily: fonts.body, fontSize: 13, color: colors.textMuted }}>
+                    <Text
+                      key={k}
+                      style={{
+                        fontFamily: fonts.body,
+                        fontSize: 13,
+                        color: active && nxt?.workout.id === w.id ? colors.onBoneMuted : colors.textMuted,
+                      }}
+                    >
                       {e.name}
-                      {e.sets ? <Text style={{ color: colors.textFaint }}>{`  ${e.sets} × ${e.reps ?? ''}`}</Text> : null}
+                      {e.sets ? (
+                        <Text
+                          style={{ color: active && nxt?.workout.id === w.id ? colors.onBoneMuted : colors.textFaint }}
+                        >{`  ${e.sets} × ${e.reps ?? ''}`}</Text>
+                      ) : null}
                     </Text>
                   ))}
                 </View>

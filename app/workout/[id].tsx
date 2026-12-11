@@ -119,7 +119,7 @@ export default function WorkoutScreen() {
         options={{
           title: isDone ? 'Workout' : elapsed,
           headerRight: () => (
-            <Pressable onPress={confirmDelete} hitSlop={12}>
+            <Pressable onPress={confirmDelete} hitSlop={12} accessibilityRole="button" accessibilityLabel="Delete workout">
               <Icon name="trash-outline" color={colors.textMuted} />
             </Pressable>
           ),
@@ -244,7 +244,7 @@ export default function WorkoutScreen() {
         {!hasSet ? needSet : null}
 
         {finishing && hasSet && (
-          <Card tone="tortoise" style={{ marginTop: space(6), gap: space(4) }}>
+          <Card style={{ marginTop: space(6), gap: space(4) }}>
             <Text style={styles.cardTitle}>How did that feel?</Text>
             <Row gap={2} style={{ justifyContent: 'space-between' }}>
               {[1, 2, 3, 4, 5].map((m) => (
@@ -325,7 +325,7 @@ function ExerciseCard({
             </Text>
           ) : null}
         </View>
-        <Pressable onPress={onRemove} hitSlop={10}>
+        <Pressable onPress={onRemove} hitSlop={10} accessibilityRole="button" accessibilityLabel="Remove exercise">
           <Icon name="close" size={18} color={colors.textFaint} />
         </Pressable>
       </Row>
@@ -388,9 +388,9 @@ function ExerciseCard({
               setSet(i, { done: !set.done });
             }}
             accessibilityLabel={set.done ? 'Set done. Tap to undo' : 'Mark set done'}
-            style={[styles.check, set.done && { backgroundColor: colors.olive, borderColor: colors.olive }]}
+            style={[styles.check, set.done && { backgroundColor: colors.latte, borderColor: colors.latte }]}
           >
-            <Icon name="checkmark" size={16} color={set.done ? colors.cream : colors.textFaint} />
+            <Icon name="checkmark" size={16} color={set.done ? colors.onBone : colors.textFaint} />
           </Pressable>
         </Row>
       ))}

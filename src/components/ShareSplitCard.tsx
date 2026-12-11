@@ -84,7 +84,7 @@ export function ShareSplitCard({ split }: { split: Split }) {
           onPress={() => run('share', async () => void (await shareSplit(split)))}
         />
       )}
-      {msg ? <Body style={{ fontSize: 13, color: msg.ok ? colors.olive : colors.sand }}>{msg.text}</Body> : null}
+      {msg ? <Body style={{ fontSize: 13, color: msg.ok ? colors.latte : colors.sand }}>{msg.text}</Body> : null}
     </Card>
   );
 }

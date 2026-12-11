@@ -61,7 +61,7 @@ export function TaskTracker({ c, version }: { c: Challenge; version: number }) {
                 width: 13,
                 height: 13,
                 borderRadius: 3,
-                backgroundColor: future ? 'transparent' : k >= n ? colors.olive : k > 0 ? 'rgba(232,224,210,0.35)' : colors.bgRaised,
+                backgroundColor: future ? 'transparent' : k >= n ? colors.latte : k > 0 ? 'rgba(232,224,210,0.35)' : colors.bgRaised,
                 borderWidth: d === today ? 1 : future ? 1 : 0,
                 borderColor: d === today ? colors.latte : colors.line,
               }}
