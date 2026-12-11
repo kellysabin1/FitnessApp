@@ -35,7 +35,9 @@ test('ready-made split: saved as active, Up next rolls forward after finishing',
     '/train',
   );
   await page.getByText('+ New split').click();
-  await expect(page.getByText('Picked for you').filter({ visible: true })).toBeVisible();
+  // Train has its own "Picked for you" list with the same reason line: wait until only the new-split one is showing
+  await expect(page.getByText('Build your own').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Picked for you').filter({ visible: true })).toHaveCount(1);
   const pick = page.getByText('Fits your get stronger goal').filter({ visible: true }).first();
   await expect(pick).toBeVisible();
   await pick.click();
