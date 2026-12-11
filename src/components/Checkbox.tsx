@@ -29,13 +29,13 @@ export function Checkbox({
           marginTop: 1,
           borderRadius: 6,
           borderWidth: 1.5,
-          borderColor: checked ? colors.olive : colors.textMuted,
-          backgroundColor: checked ? colors.olive : 'transparent',
+          borderColor: checked ? colors.latte : colors.textMuted,
+          backgroundColor: checked ? colors.latte : 'transparent',
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        {checked ? <Icon name="checkmark" size={16} color={colors.cream} /> : null}
+        {checked ? <Icon name="checkmark" size={16} color={colors.onBone} /> : null}
       </View>
       <Text style={{ flex: 1, fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.text }}>{children ?? label}</Text>
     </Pressable>

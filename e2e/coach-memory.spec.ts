@@ -54,14 +54,19 @@ test('coach offers to remember; Save keeps it, it is sent next time, and it can 
   // edit, add and delete on the memory screen
   await page.getByText('Memory (1)').click();
   await expect(page.getByText('Bad left knee: no jumping')).toBeVisible();
+  await expect(page.getByText('Body', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Saved from chat · /)).toBeVisible();
+  await page.getByRole('button', { name: 'Options: Bad left knee: no jumping' }).click();
   await page.getByRole('button', { name: 'Edit: Bad left knee: no jumping' }).click();
   await page.getByRole('textbox', { name: 'Edit' }).fill('Bad left knee: no jumping or deep lunges');
   await page.getByRole('button', { name: 'Save' }).click();
-  await page.getByPlaceholder('e.g. I don’t like burpees').fill('Home gym: dumbbells up to 50 lb');
+  await page.getByPlaceholder('Tell your coach something…').fill('Home gym: dumbbells up to 50 lb');
   await page.getByRole('button', { name: 'Remember this' }).click();
   await expect
     .poll(async () => (await store()).profile.coachMemory.map((m: any) => m.text))
     .toEqual(['Bad left knee: no jumping or deep lunges', 'Home gym: dumbbells up to 50 lb']);
+  await expect(page.getByText('Equipment', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Options: Home gym: dumbbells up to 50 lb' }).click();
   await page.getByRole('button', { name: 'Delete: Home gym: dumbbells up to 50 lb' }).click();
   await expect.poll(async () => (await store()).profile.coachMemory.length).toBe(1);
 });

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { Body, Button, Chip, Field, Icon, IconName, Row, Screen } from '@/src/components/ui';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Body, Button, Card, Chip, Field, Icon, Row, Screen } from '@/src/components/ui';
 import { type ChallengeMode, createChallenge, MAX_TASKS, type PlanItem, TASK_EXAMPLES, TASK_POINTS } from '@/src/social/api';
 import { BUILT_IN_CHALLENGES, type BuiltInChallenge } from '@/src/social/builtins';
 import { PlanBuilder } from '@/src/social/PlanBuilder';
@@ -9,10 +9,10 @@ import { todayKey } from '@/src/store';
 import { colors, fonts, radius, space } from '@/src/theme';
 
 const LENGTHS = [
-  { label: '1 week', days: 7 },
   { label: '2 weeks', days: 14 },
   { label: '30 days', days: 30 },
-  { label: '6 weeks', days: 42 },
+  { label: '60 days', days: 60 },
+  { label: '75 days', days: 75 },
 ];
 
 function nextMonday() {
@@ -25,7 +25,9 @@ export default function NewChallenge() {
   const [name, setName] = useState('');
   const [mode, setMode] = useState<ChallengeMode>('any');
   const [start, setStart] = useState<'today' | 'tomorrow' | 'monday'>('today');
-  const [days, setDays] = useState(14);
+  const [days, setDays] = useState(30);
+  const [solo, setSolo] = useState(false);
+  const [showPlan, setShowPlan] = useState(false);
   const [customDays, setCustomDays] = useState<string | null>(null); // non-null = custom length
   const [description, setDescription] = useState('');
   const [tasks, setTasks] = useState<string[]>([]);
@@ -95,72 +97,110 @@ export default function NewChallenge() {
         description,
         tasks,
       });
-      router.replace({ pathname: '/challenge/[id]', params: { id: c.id, fresh: '1' } });
+      router.replace({ pathname: '/challenge/[id]', params: solo ? { id: c.id } : { id: c.id, fresh: '1' } });
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);
     }
   };
 
-  const fmt = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const fmt = (d: Date) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const fmtLong = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+
+  const pointsLine = [
+    scoring.workouts && `+10 per ${planOnly ? 'plan workout' : 'workout'}`,
+    scoring.steps && '1 pt per 1,000 steps',
+    scoring.streaks && '+3 per streak day',
+    tasks.length > 0 && `+${TASK_POINTS} per daily goal`,
+    !planOnly && plan.length > 0 && scoring.plan && '+5 plan bonus',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Screen padTop={false} contentStyle={{ gap: space(6), paddingBottom: space(16) }}>
       <View style={{ gap: space(2) }}>
-        <Text style={label}>Start from a built-in challenge (optional)</Text>
-        {BUILT_IN_CHALLENGES.map((b) => (
-          <ModeCard
-            key={b.key}
-            icon="trophy-outline"
-            title={`${b.name} · ${b.level}`}
-            text={`${b.blurb} ${b.days} days · ${b.tasks.length} daily goals.`}
-            active={picked === b.key}
-            onPress={() => applyBuiltIn(b)}
+        <Text style={label}>Start from</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
+          {BUILT_IN_CHALLENGES.map((b) => (
+            <StartCard
+              key={b.key}
+              title={b.name}
+              text={`${b.days} days · ${b.level}`}
+              active={picked === b.key}
+              onPress={() => applyBuiltIn(b)}
+            />
+          ))}
+          <StartCard
+            title="Blank"
+            text="Set it up yourself"
+            active={picked === null}
+            onPress={() => {
+              setPicked(null);
+              setName('');
+              setDescription('');
+              setTasks([]);
+            }}
+          />
+        </ScrollView>
+      </View>
+
+      <Section label="Who’s in">
+        <Segment options={['Just me', 'With friends']} value={solo ? 0 : 1} onChange={(i) => setSolo(i === 0)} />
+      </Section>
+
+      <Field label="Name" value={name} onChangeText={setName} placeholder="e.g. November lift club" />
+
+      <Section label="What counts">
+        <Segment options={['Any workout', 'Group plan']} value={planOnly ? 1 : 0} onChange={(i) => setMode(i ? 'plan' : 'any')} />
+      </Section>
+      {planOnly || showPlan || plan.length ? (
+        <View style={{ gap: space(2), marginTop: -space(3) }}>
+          <Text style={label}>{planOnly ? 'The plan · only these workouts count' : 'Shared plan · +5 bonus each'}</Text>
+          <PlanBuilder value={plan} onChange={setPlan} />
+        </View>
+      ) : (
+        <Pressable onPress={() => setShowPlan(true)} hitSlop={8} style={{ marginTop: -space(3) }} accessibilityRole="button">
+          <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.latte }}>+ Add a shared plan (optional)</Text>
+        </Pressable>
+      )}
+
+      <Section label="Starts">
+        <Chip label="Today" active={start === 'today'} onPress={() => setStart('today')} />
+        <Chip label="Tomorrow" active={start === 'tomorrow'} onPress={() => setStart('tomorrow')} />
+        <Chip label="Next Monday" active={start === 'monday'} onPress={() => setStart('monday')} />
+      </Section>
+
+      <Section label="Length">
+        {LENGTHS.map((l) => (
+          <Chip
+            key={l.days}
+            label={l.label}
+            active={customDays === null && days === l.days}
+            onPress={() => {
+              setDays(l.days);
+              setCustomDays(null);
+            }}
           />
         ))}
-        <Body muted style={{ fontSize: 12 }}>
-          Picking one fills in everything below — change anything you like.
-        </Body>
-      </View>
+        <Chip label="Custom" active={customDays !== null} onPress={() => setCustomDays(customDays ?? String(days))} />
+      </Section>
+      {customDays !== null ? (
+        <Field label="How many days?" value={customDays} onChangeText={setCustomDays} keyboardType="number-pad" suffix="days" />
+      ) : null}
 
-      <Field label="Challenge name" value={name} onChangeText={setName} placeholder="e.g. November lift club" />
-
-      <Field
-        label="Goal or house rules (optional)"
-        value={description}
-        onChangeText={(t) => setDescription(t.slice(0, 500))}
-        placeholder="e.g. 4 workouts a week, 10k steps a day. Loser buys coffee."
-        multiline
-      />
-
-      <View style={{ gap: space(2) }}>
-        <Text style={label}>What kind of challenge?</Text>
-        <ModeCard
-          icon="flash-outline"
-          title="Any workout"
-          text="Every workout anyone logs counts. You can still add a shared plan for bonus points."
-          active={mode === 'any'}
-          onPress={() => setMode('any')}
-        />
-        <ModeCard
-          icon="list-outline"
-          title="Group plan"
-          text="Everyone follows the same plan. Only the plan’s workouts count."
-          active={mode === 'plan'}
-          onPress={() => setMode('plan')}
-        />
-      </View>
+      <Section label="Points for">
+        <Chip label={planOnly ? 'Plan workouts' : 'Workouts'} active={scoring.workouts} onPress={() => toggle('workouts')} />
+        <Chip label="Steps" active={scoring.steps} onPress={() => toggle('steps')} />
+        <Chip label="Streaks" active={scoring.streaks} onPress={() => toggle('streaks')} />
+        {!planOnly && plan.length ? <Chip label="Plan bonus" active={scoring.plan} onPress={() => toggle('plan')} /> : null}
+      </Section>
+      {scoring.steps ? (
+        <Field label="Daily step goal" value={stepGoal} onChangeText={setStepGoal} keyboardType="number-pad" suffix="steps" />
+      ) : null}
 
       <View style={{ gap: space(2) }}>
-        <Text style={label}>{planOnly ? 'The plan — only these workouts count' : 'Shared plan (optional, +5 bonus each)'}</Text>
-        <PlanBuilder value={plan} onChange={setPlan} />
-      </View>
-
-      <View style={{ gap: space(2) }}>
-        <Text style={label}>{`Daily goals (optional, up to ${MAX_TASKS})`}</Text>
-        <Body muted style={{ fontSize: 13 }}>
-          Small habits everyone ticks off each day — +{TASK_POINTS} points each.
-        </Body>
+        <Text style={label}>{`Daily goals (optional, up to ${MAX_TASKS}, +${TASK_POINTS} each)`}</Text>
         {tasks.map((t) => (
           <Row key={t} style={{ justifyContent: 'space-between', paddingVertical: space(1) }}>
             <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.cream, flex: 1 }}>• {t}</Text>
@@ -196,96 +236,90 @@ export default function NewChallenge() {
         )}
       </View>
 
-      <Section label="Starts">
-        <Chip label="Today" active={start === 'today'} onPress={() => setStart('today')} />
-        <Chip label="Tomorrow" active={start === 'tomorrow'} onPress={() => setStart('tomorrow')} />
-        <Chip label="Next Monday" active={start === 'monday'} onPress={() => setStart('monday')} />
-      </Section>
+      <Field
+        label="Goal or house rules (optional)"
+        value={description}
+        onChangeText={(t) => setDescription(t.slice(0, 500))}
+        placeholder="e.g. Loser buys coffee."
+        multiline
+      />
 
-      <Section label="Length">
-        {LENGTHS.map((l) => (
-          <Chip
-            key={l.days}
-            label={l.label}
-            active={customDays === null && days === l.days}
-            onPress={() => {
-              setDays(l.days);
-              setCustomDays(null);
-            }}
-          />
-        ))}
-        <Chip label="Custom" active={customDays !== null} onPress={() => setCustomDays(customDays ?? String(days))} />
-      </Section>
-      {customDays !== null ? (
-        <Field label="How many days?" value={customDays} onChangeText={setCustomDays} keyboardType="number-pad" suffix="days" />
-      ) : null}
-      <Body muted style={{ fontSize: 13, marginTop: -space(3) }}>
-        {fmt(startDate)} → {fmt(endDate)}
-      </Body>
-
-      <Section label="What earns points">
-        <Chip label={planOnly ? 'Plan workouts' : 'Workouts'} active={scoring.workouts} onPress={() => toggle('workouts')} />
-        <Chip label="Daily steps" active={scoring.steps} onPress={() => toggle('steps')} />
-        <Chip label="Streaks" active={scoring.streaks} onPress={() => toggle('streaks')} />
-        {!planOnly && plan.length ? <Chip label="Plan bonus" active={scoring.plan} onPress={() => toggle('plan')} /> : null}
-      </Section>
-      <Body muted style={{ fontSize: 13, marginTop: -space(3) }}>
-        {planOnly ? 'Plan workout +10' : 'Workout +10'} · 1,000 steps +1 (step goal +5) · each streak day +3
-        {!planOnly && plan.length && scoring.plan ? ' · plan workout +5 bonus' : ''}
-      </Body>
-
-      {scoring.steps ? (
-        <Field label="Daily step goal" value={stepGoal} onChangeText={setStepGoal} keyboardType="number-pad" suffix="steps" />
-      ) : null}
-
-      <Body muted style={{ fontSize: 13 }}>
-        Members will see your workouts (exercises, sets, weights, reps) and daily steps from the challenge dates only — never your body
-        measurements. Leave any time.
-      </Body>
-      <Button title="Create challenge" icon="trophy-outline" loading={busy} disabled={!!problem} onPress={create} />
+      <Card tone="bone" style={{ gap: space(1) }}>
+        <Text style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.onBone }}>
+          {`Starts ${fmtLong(startDate)} · ends ${fmt(endDate)}`}
+        </Text>
+        {pointsLine ? <Text style={{ fontFamily: fonts.body, fontSize: 13, color: colors.onBoneMuted }}>{pointsLine}</Text> : null}
+        {!solo ? (
+          <Text style={{ fontFamily: fonts.body, fontSize: 12, color: colors.onBoneMuted, marginTop: space(1) }}>
+            Members see your workouts and steps from these dates. Never your body stats.
+          </Text>
+        ) : null}
+      </Card>
+      <Button
+        title={solo ? 'Create challenge' : 'Create & invite friends'}
+        variant="accent"
+        loading={busy}
+        disabled={!!problem}
+        onPress={create}
+      />
       {problem && name.trim() ? <Body style={{ color: colors.sand, fontSize: 13, marginTop: -space(3) }}>{problem}</Body> : null}
       {err ? <Body style={{ color: colors.sand, fontSize: 14 }}>{err}</Body> : null}
     </Screen>
   );
 }
 
-function ModeCard({
-  icon,
-  title,
-  text,
-  active,
-  onPress,
-}: {
-  icon: IconName;
-  title: string;
-  text: string;
-  active: boolean;
-  onPress: () => void;
-}) {
+function StartCard({ title, text, active, onPress }: { title: string; text: string; active: boolean; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
       style={{
-        flexDirection: 'row',
-        gap: space(3),
-        padding: space(4),
-        borderRadius: radius.lg,
+        width: 150,
+        padding: space(3),
+        borderRadius: radius.md,
         borderWidth: 1,
-        borderColor: active ? 'rgba(216,193,166,0.45)' : colors.line,
-        backgroundColor: active ? colors.burgundy : colors.card,
+        borderColor: active ? colors.burgundy : colors.line,
+        backgroundColor: active ? colors.burgundyDeep : colors.card,
       }}
     >
-      <Icon name={icon} size={20} color={active ? colors.cream : colors.textMuted} />
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.cream }}>{title}</Text>
-        <Text
-          style={{ fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: active ? colors.text : colors.textMuted, marginTop: 2 }}
-        >
-          {text}
-        </Text>
-      </View>
-      <Icon name={active ? 'radio-button-on' : 'radio-button-off'} size={20} color={active ? colors.cream : colors.textFaint} />
+      <Text style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: colors.cream }} numberOfLines={1}>
+        {title}
+      </Text>
+      <Text style={{ fontFamily: fonts.body, fontSize: 12, color: colors.textMuted, marginTop: 2 }}>{text}</Text>
     </Pressable>
+  );
+}
+
+function Segment({ options, value, onChange }: { options: string[]; value: number; onChange: (i: number) => void }) {
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', borderWidth: 1, borderColor: colors.line, borderRadius: radius.pill, padding: 4 }}>
+      {options.map((o, i) => (
+        <Pressable
+          key={o}
+          onPress={() => onChange(i)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: value === i }}
+          style={{
+            flex: 1,
+            alignItems: 'center',
+            paddingVertical: space(2.5),
+            borderRadius: radius.pill,
+            backgroundColor: value === i ? colors.latte : 'transparent',
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: value === i ? fonts.bodyBold : fonts.bodyMedium,
+              fontSize: 14,
+              color: value === i ? colors.onBone : colors.textMuted,
+            }}
+          >
+            {o}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 

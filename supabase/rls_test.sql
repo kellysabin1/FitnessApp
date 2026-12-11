@@ -387,3 +387,22 @@ set role authenticated; select pg_temp.as_user(:'A');
 select count(*) from shared_splits;
 delete from shared_splits where owner = :'A';
 select count(*) from shared_splits;
+
+-- ───── v13: friends feed ─────
+\echo '--- T86 a post can only carry the summary fields (expect ERROR for a weight field):'
+set role authenticated; select pg_temp.as_user(:'A');
+insert into friend_posts (user_id, workout_id, payload) values (:'A', 'w-feed', '{"title":"Glutes","weight_kg":60}');
+\echo '--- T87 own summary post OK; cannot post as someone else (expect 1 row, then ERROR):'
+insert into friend_posts (user_id, workout_id, payload) values (:'A', 'w-feed', '{"title":"Glutes","sets":12,"duration_min":50}') returning workout_id;
+insert into friend_posts (user_id, workout_id, payload) values (:'B', 'w-fake', '{"title":"Fake"}');
+-- by now Kelly (A) and C are friends; A and B are not (B's friendship was removed above)
+\echo '--- T88 an accepted friend sees it; a non-friend does not (expect 1, then 0):'
+select pg_temp.as_user(:'C'); select count(*) from friend_posts;
+select pg_temp.as_user(:'B'); select count(*) from friend_posts;
+\echo '--- T89 a friend can like it; a non-friend cannot (expect 1 row, then ERROR):'
+select pg_temp.as_user(:'C'); insert into friend_likes (post_id, user_id) select id, :'C' from friend_posts limit 1 returning user_id;
+reset role; select id as post from friend_posts where workout_id = 'w-feed' \gset
+set role authenticated; select pg_temp.as_user(:'B'); insert into friend_likes (post_id, user_id) values (:'post', :'B');
+\echo '--- T90 un-sharing deletes the post; friends no longer see it (expect 0):'
+select pg_temp.as_user(:'A'); delete from friend_posts where workout_id = 'w-feed';
+select pg_temp.as_user(:'C'); select count(*) from friend_posts;

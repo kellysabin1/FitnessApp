@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
-import { Body, Button, Card, Divider, Field, H2, Icon, Row, Screen } from '@/src/components/ui';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Body, Button, Card, Eyebrow, Field, H2, Icon, Row, Screen } from '@/src/components/ui';
 import { hasConsent, recordConsent } from '@/src/consent';
 import { deleteAccount, downloadExport } from '@/src/social/account-data';
 import { useStore } from '@/src/store';
@@ -35,131 +35,176 @@ export default function YourData() {
   };
 
   return (
-    <Screen padTop={false} contentStyle={{ gap: space(5), paddingBottom: space(16) }}>
-      <Body muted>
-        rep. keeps your data to run the app for you — never sold, no ads, no trackers. Body measurements are only ever visible to you.
-      </Body>
-
-      <Card style={{ gap: space(3) }}>
-        <H2 style={{ fontSize: 20 }}>Download my data</H2>
-        <Body muted style={{ fontSize: 13 }}>
-          Everything in your account plus what’s only on this phone (wearable data, coach chat), as one JSON file.
-        </Body>
+    <Screen padTop={false} contentStyle={{ gap: space(3), paddingBottom: space(16) }}>
+      <Card tone="bone" style={{ gap: space(3) }}>
+        <View style={{ gap: 2 }}>
+          <Text style={styles.boneTitle}>Your body stats are never shared</Text>
+          <Text style={styles.boneSub}>Not with friends, not with challenge members. Never sold.</Text>
+        </View>
         <Button
-          small
-          variant="secondary"
           icon="download-outline"
-          title="Download my data"
+          title="Download all my data"
           loading={busy === 'export'}
           disabled={!account}
           onPress={() => run('export', async () => `Saved ${await downloadExport()}`)}
         />
       </Card>
 
-      <Card style={{ gap: space(3) }}>
-        <H2 style={{ fontSize: 20 }}>What you’ve agreed to</H2>
-        <Agreement label="Terms of Use & Privacy Policy" on={hasConsent('terms_privacy', consents)} at={consents.terms_privacy?.at} />
-        <Agreement label="Storing my health & fitness data" on={hasConsent('health_data', consents)} at={consents.health_data?.at} />
-        <Agreement
-          label="Sharing challenge-day workouts & steps with challenge members"
-          on={hasConsent('challenge_sharing', consents)}
-          at={consents.challenge_sharing?.at}
-          note="Leave a challenge to stop sharing with it."
+      {msg ? <Body style={{ fontSize: 14, color: msg.ok ? colors.latte : colors.sand }}>{msg.text}</Body> : null}
+
+      <Group title="What you share">
+        <ShareRow
+          first
+          title="Workouts with friends"
+          sub="You choose, per workout"
+          right={<Text style={styles.sub}>Off by default</Text>}
         />
-        <Divider />
-        <Row style={{ justifyContent: 'space-between' }}>
-          <View style={{ flex: 1 }}>
-            <Text style={label}>AI coach (sends data to Anthropic)</Text>
-            <Body muted style={{ fontSize: 12 }}>
-              {coachOn ? `Allowed ${when(consents.ai_coach?.at)}` : 'Off'}
-            </Body>
-          </View>
+        <ShareRow
+          title="Challenge workouts & steps"
+          sub="Only with members, only on challenge days. Leave a challenge to stop."
+          right={<Text style={styles.sub}>{hasConsent('challenge_sharing', consents) ? 'On' : 'Off'}</Text>}
+        />
+        <ShareRow
+          title="AI coach"
+          sub={coachOn ? `Sends your log to Anthropic to answer you · since ${when(consents.ai_coach?.at)}` : 'Off'}
+          right={
+            <Switch
+              value={coachOn}
+              accessibilityLabel="AI coach"
+              disabled={busy === 'ai'}
+              onValueChange={(on) =>
+                on
+                  ? router.push('/coach')
+                  : run('ai', async () => {
+                      await recordConsent('ai_coach', false);
+                      return 'AI coach turned off. Nothing more is sent to Anthropic.';
+                    })
+              }
+              trackColor={{ false: colors.bgRaised, true: colors.burgundy }}
+              thumbColor={colors.cream}
+              {...({ activeThumbColor: colors.cream } as object)}
+            />
+          }
+        />
+      </Group>
+
+      <Group title="Agreements">
+        <ShareRow
+          first
+          title="Terms & Privacy Policy"
+          sub={hasConsent('terms_privacy', consents) ? `Agreed ${when(consents.terms_privacy?.at)}` : 'Not yet'}
+          onPress={() => router.push('/privacy')}
+          right={<Icon name="chevron-forward" size={16} color={colors.textMuted} />}
+        />
+        <ShareRow
+          title="Health data"
+          sub={hasConsent('health_data', consents) ? `Agreed ${when(consents.health_data?.at)}` : 'Not yet'}
+          onPress={() => router.push('/health-privacy')}
+          right={<Icon name="chevron-forward" size={16} color={colors.textMuted} />}
+        />
+        <ShareRow
+          title="Terms of Use"
+          onPress={() => router.push('/terms')}
+          right={<Icon name="chevron-forward" size={16} color={colors.textMuted} />}
+        />
+      </Group>
+
+      {!deleting ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={!account}
+          onPress={() => setDeleting(true)}
+          style={{ alignSelf: 'center', padding: space(3), marginTop: space(3) }}
+        >
+          <Text style={styles.delete}>Delete my account</Text>
+        </Pressable>
+      ) : (
+        <Card style={{ gap: space(3), marginTop: space(3), borderColor: 'rgba(99,58,56,0.6)' }}>
+          <H2 style={{ fontSize: 20 }}>Delete my account</H2>
+          <Body muted style={{ fontSize: 13 }}>
+            Permanently deletes your account and everything in it, including challenges you created. This can’t be undone. Download your
+            data first if you want a copy.
+          </Body>
+          <Field
+            label="Your password"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="current-password"
+          />
+          <Field
+            label="Type DELETE to confirm"
+            voice={false}
+            value={confirmText}
+            onChangeText={setConfirmText}
+            autoCapitalize="characters"
+            placeholder="DELETE"
+          />
           <Button
-            small
-            variant={coachOn ? 'ghost' : 'secondary'}
-            title={coachOn ? 'Turn off' : 'Review & allow'}
-            loading={busy === 'ai'}
+            variant="danger"
+            title="Permanently delete my account"
+            loading={busy === 'delete'}
+            disabled={!password || confirmText.trim() !== 'DELETE'}
             onPress={() =>
-              coachOn
-                ? run('ai', async () => {
-                    await recordConsent('ai_coach', false);
-                    return 'AI coach turned off. Nothing more is sent to Anthropic.';
-                  })
-                : router.push('/coach')
+              run('delete', async () => {
+                await deleteAccount(password);
+                router.replace('/welcome');
+              })
             }
           />
-        </Row>
-        <Row gap={4} style={{ marginTop: space(1) }}>
-          <Button small variant="ghost" title="Privacy Policy" onPress={() => router.push('/privacy')} />
-          <Button small variant="ghost" title="Terms of Use" onPress={() => router.push('/terms')} />
-        </Row>
-        <Row gap={4}>
-          <Button small variant="ghost" title="Health Data Policy" onPress={() => router.push('/health-privacy')} />
-        </Row>
-      </Card>
-
-      {msg ? <Body style={{ fontSize: 14, color: msg.ok ? colors.olive : colors.sand }}>{msg.text}</Body> : null}
-
-      <Card style={{ gap: space(3), borderColor: 'rgba(99,58,56,0.6)' }}>
-        <H2 style={{ fontSize: 20 }}>Delete my account</H2>
-        <Body muted style={{ fontSize: 13 }}>
-          Permanently deletes your account and everything in it: profile, workouts, body log, steps, splits, targets, friends, challenges
-          you created (for everyone in them), your feed posts and reminders. You’ll be signed out everywhere. This can’t be undone —
-          download your data first if you want a copy.
-        </Body>
-        {!deleting ? (
-          <Button small variant="danger" title="Delete my account…" disabled={!account} onPress={() => setDeleting(true)} />
-        ) : (
-          <View style={{ gap: space(3) }}>
-            <Field
-              label="Your password"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete="current-password"
-            />
-            <Field
-              label="Type DELETE to confirm"
-              voice={false}
-              value={confirmText}
-              onChangeText={setConfirmText}
-              autoCapitalize="characters"
-              placeholder="DELETE"
-            />
-            <Button
-              variant="danger"
-              title="Permanently delete my account"
-              loading={busy === 'delete'}
-              disabled={!password || confirmText.trim() !== 'DELETE'}
-              onPress={() =>
-                run('delete', async () => {
-                  await deleteAccount(password);
-                  router.replace('/welcome');
-                })
-              }
-            />
-            <Button small variant="ghost" title="Cancel" onPress={() => setDeleting(false)} />
-          </View>
-        )}
-      </Card>
+          <Button small variant="ghost" title="Cancel" onPress={() => setDeleting(false)} />
+        </Card>
+      )}
     </Screen>
   );
 }
 
-function Agreement({ label: text, on, at, note }: { label: string; on: boolean; at?: string; note?: string }) {
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Row gap={3} style={{ alignItems: 'flex-start' }}>
-      <Icon name={on ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={on ? colors.olive : colors.textMuted} />
+    <View style={{ gap: space(2), marginTop: space(3) }}>
+      <Eyebrow>{title}</Eyebrow>
+      <Card style={{ paddingVertical: space(1) }}>{children}</Card>
+    </View>
+  );
+}
+
+function ShareRow({
+  title,
+  sub,
+  right,
+  onPress,
+  first,
+}: {
+  title: string;
+  sub?: string;
+  right?: React.ReactNode;
+  onPress?: () => void;
+  first?: boolean;
+}) {
+  const body = (
+    <Row style={[{ paddingVertical: space(3.5), gap: space(3) }, !first && { borderTopWidth: 1, borderTopColor: colors.line }]}>
       <View style={{ flex: 1 }}>
-        <Text style={label}>{text}</Text>
-        <Body muted style={{ fontSize: 12 }}>
-          {on ? `Agreed ${when(at)}` : 'Not yet'}
-          {note ? ` · ${note}` : ''}
-        </Body>
+        <Text style={label}>{title}</Text>
+        {sub ? <Text style={styles.sub}>{sub}</Text> : null}
       </View>
+      {right}
     </Row>
+  );
+  return onPress ? (
+    <Pressable accessibilityRole="button" onPress={onPress}>
+      {body}
+    </Pressable>
+  ) : (
+    body
   );
 }
 
 const label = { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.cream } as const;
+
+const styles = StyleSheet.create({
+  boneTitle: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.onBone },
+  boneSub: { fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.onBoneMuted },
+  sub: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.textMuted, marginTop: 2 },
+  delete: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.danger },
+});

@@ -1,5 +1,5 @@
 import { useStore } from '../store';
-import { shareFinishedWorkout, syncUp } from './api';
+import { shareFinishedWorkout, syncFriendPost, syncUp } from './api';
 import { notifyActivity } from './push';
 
 /**
@@ -11,6 +11,8 @@ export async function afterWorkoutSaved(workoutId: string, opts: { announce: boo
   if (!s.account?.username) return;
   const w = s.workouts.find((x) => x.id === workoutId);
   if (!w?.finishedAt) return;
+  // friends only see it if you switched on "Share with friends" for this workout
+  syncFriendPost(w).catch(() => {});
   try {
     if (!opts.announce) {
       await syncUp();

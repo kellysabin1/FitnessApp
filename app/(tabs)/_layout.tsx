@@ -29,7 +29,7 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.latte,
         tabBarInactiveTintColor: colors.textFaint,
-        tabBarLabelStyle: { fontFamily: fonts.bodyMedium, fontSize: 10, letterSpacing: 0.6 },
+        tabBarLabelStyle: { fontFamily: fonts.bodyMedium, fontSize: 11, letterSpacing: 0.6 },
         tabBarStyle: {
           backgroundColor: colors.bg,
           borderTopColor: colors.line,
@@ -44,7 +44,6 @@ export default function TabLayout() {
       <Tabs.Screen name="progress" options={tab('Progress', 'analytics-outline', 'analytics')} />
       <Tabs.Screen name="friends" options={tab('Friends', 'people-outline', 'people')} />
       <Tabs.Screen name="coach" options={tab('Coach', 'chatbubble-ellipses-outline', 'chatbubble-ellipses')} />
-      <Tabs.Screen name="you" options={tab('You', 'person-circle-outline', 'person-circle')} />
     </Tabs>
   );
 }

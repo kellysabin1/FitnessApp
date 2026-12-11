@@ -87,10 +87,10 @@ export async function reminderStatus(): Promise<{ push: boolean; email: boolean 
   }
 }
 
-/** "20:00" → "8:00 pm" */
+/** "20:00" → "8:00 PM" */
 export function fmtReminderTime(hhmm: string) {
   const [h, m] = hhmm.split(':').map(Number);
-  const ampm = h >= 12 ? 'pm' : 'am';
+  const ampm = h >= 12 ? 'PM' : 'AM';
   const h12 = h % 12 || 12;
   return `${h12}:${String(m).padStart(2, '0')} ${ampm}`;
 }

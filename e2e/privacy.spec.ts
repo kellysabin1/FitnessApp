@@ -60,7 +60,7 @@ test('AI coach asks first, lists what it sends, and can be turned off', async ({
   await expect.poll(kinds).toContain('ai_coach:true');
 
   await page.goto('/your-data');
-  await page.getByRole('button', { name: 'Turn off' }).click();
+  await page.getByRole('switch', { name: 'AI coach' }).click();
   await expect(page.getByText('AI coach turned off. Nothing more is sent to Anthropic.')).toBeVisible();
   await expect.poll(kinds).toContain('ai_coach:false');
   await page.goto('/coach');
@@ -70,7 +70,7 @@ test('AI coach asks first, lists what it sends, and can be turned off', async ({
 test('download my data: a JSON file with account, cloud and phone data', async ({ page, seed }) => {
   await seed({ consents: ALL_CONSENTS, coach: [{ id: 'm1', role: 'user', text: 'hi', at: new Date().toISOString() }] }, '/your-data');
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download my data' }).click();
+  await page.getByRole('button', { name: 'Download all my data' }).click();
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^rep-data-\d{4}-\d{2}-\d{2}\.json$/);
   const data = JSON.parse(readFileSync((await file.path())!, 'utf8'));
@@ -86,7 +86,7 @@ test('delete my account: wrong password is refused, right one deletes and signs 
     { workouts: [{ id: 'w1', title: 'Legs', startedAt: new Date().toISOString(), finishedAt: new Date().toISOString(), exercises: [] }] },
     '/your-data',
   );
-  await page.getByRole('button', { name: 'Delete my account…' }).click();
+  await page.getByRole('button', { name: 'Delete my account', exact: true }).click();
   const confirm = page.getByRole('button', { name: 'Permanently delete my account' });
   await page.getByLabel('Your password').fill('wrong-password');
   await expect(confirm).toBeDisabled(); // must also type DELETE

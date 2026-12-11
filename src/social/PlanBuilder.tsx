@@ -40,10 +40,15 @@ export function PlanBuilder({ value, onChange }: { value: PlanItem[]; onChange: 
                 </Body>
               </View>
               <Row gap={4}>
-                <Pressable onPress={() => setEditing(i)} hitSlop={8}>
+                <Pressable onPress={() => setEditing(i)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Edit workout">
                   <Icon name="create-outline" size={18} color={colors.textMuted} />
                 </Pressable>
-                <Pressable onPress={() => onChange(value.filter((_, j) => j !== i))} hitSlop={8}>
+                <Pressable
+                  onPress={() => onChange(value.filter((_, j) => j !== i))}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove workout"
+                >
                   <Icon name="close" size={18} color={colors.textMuted} />
                 </Pressable>
               </Row>

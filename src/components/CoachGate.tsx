@@ -119,7 +119,7 @@ export function CoachGate({ children, alternatives }: { children: ReactNode; alt
     );
   if (state === 'consent')
     return (
-      <Card tone="satin" style={{ gap: space(3) }}>
+      <Card style={{ gap: space(3) }}>
         <H2>First, allow the AI coach</H2>
         <CoachConsentBody />
         {alternatives}
@@ -135,7 +135,7 @@ export function CoachGate({ children, alternatives }: { children: ReactNode; alt
     not_set_up: { title: 'Sign in to use the coach', body: 'The AI coach works with a rep. account (You → Account).' },
   }[state];
   return (
-    <Card tone="satin" style={{ gap: space(3) }}>
+    <Card style={{ gap: space(3) }}>
       <Row gap={2}>
         <Icon name="lock-closed-outline" size={15} color={colors.latte} />
         <Eyebrow color={colors.latte}>Your coach</Eyebrow>

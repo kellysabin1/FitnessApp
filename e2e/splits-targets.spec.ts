@@ -1,4 +1,4 @@
-import { daysAgo, expect, lb, mockState, test } from './support/fixtures';
+import { daysAgo, expect, lb, mockState, PROFILE, test } from './support/fixtures';
 
 const logged = {
   id: 'old',
@@ -35,10 +35,15 @@ test('ready-made split: saved as active, Up next rolls forward after finishing',
     '/train',
   );
   await page.getByText('+ New split').click();
-  await page.getByText('Start from a ready-made split', { exact: true }).click();
-  await expect(page.getByText('Recommended for your goals').filter({ visible: true }).first()).toBeVisible();
-  await page.getByText('Use this split', { exact: true }).first().click();
-  await expect(page.getByText('Your active split')).toBeVisible();
+  // Train has its own "Picked for you" list with the same reason line: wait until only the new-split one is showing
+  await expect(page.getByText('Build your own').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Picked for you').filter({ visible: true })).toHaveCount(1);
+  const pick = page.getByText('Fits your get stronger goal').filter({ visible: true }).first();
+  await expect(pick).toBeVisible();
+  await pick.click();
+  await page.getByText('Use this split', { exact: true }).filter({ visible: true }).first().click();
+  await expect(page.getByText('Active split', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Up next · 1 of/)).toBeVisible();
   let s = await store();
   expect(s.splits).toHaveLength(1);
   expect(s.activeSplitId).toBe(s.splits[0].id);
@@ -154,11 +159,12 @@ test('custom target: check-in moves progress; editing keeps history and retitles
 
 test('AI split: asks to allow the coach before showing the form, then keeps you on the page', async ({ page, seed, store }) => {
   await seed({}, '/split-new'); // this account hasn't allowed the AI coach yet
-  await page.getByText('Let your coach build it', { exact: true }).click();
+  await expect(page.getByText('Based on your set-up', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Build my split' }).click();
   await expect(page.getByText('First, allow the AI coach')).toBeVisible();
   // nothing to type into yet — so nothing can be lost
   await expect(page.getByLabel('Anything specific? (optional)', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Start from a ready-made split')).toBeVisible();
+  await expect(page.getByText('Pick a ready-made split')).toBeVisible();
   await page.getByRole('button', { name: 'Allow the AI coach' }).click();
   const box = page.getByLabel('Anything specific? (optional)', { exact: true });
   await expect(box).toBeVisible();
@@ -179,4 +185,17 @@ test('target plan: the coach button waits for the coach to be allowed', async ({
   await expect(page.getByText('Build my plan')).toHaveCount(0);
   await page.getByRole('button', { name: 'Allow the AI coach' }).click();
   await expect(page.getByText('Build my plan')).toBeVisible();
+});
+
+test('Train picks starters for your goals and equipment, with a reason and a length', async ({ page, seed }) => {
+  await seed({ profile: { ...PROFILE, sex: 'female', goals: ['grow_glutes'], equipment: 'Full gym' } }, '/train');
+  const first = page.getByRole('button', { name: /^Start (?!empty)/ }).first();
+  await expect(first).toHaveAccessibleName('Start Glutes & hamstrings');
+  await expect(page.getByText('Fits your build lower body goal').first()).toBeVisible();
+  await expect(page.getByText('40 min').first()).toBeVisible();
+
+  // no equipment at home: gym-only workouts drop down and mat work comes first
+  await seed({ profile: { ...PROFILE, goals: [], equipment: 'none, just a mat' } }, '/train');
+  await expect(page.getByRole('button', { name: /^Start (?!empty)/ }).first()).toHaveAccessibleName('Start Mat Pilates');
+  await expect(page.getByText('No equipment needed').first()).toBeVisible();
 });

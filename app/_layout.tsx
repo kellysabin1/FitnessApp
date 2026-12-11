@@ -75,11 +75,13 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="you" options={{ title: 'Profile' }} />
+        <Stack.Screen name="setup" options={{ title: 'Your set-up' }} />
         <Stack.Screen name="workout/[id]" options={{ title: '' }} />
         <Stack.Screen name="exercise-picker" options={{ presentation: 'modal', title: 'Add exercise' }} />
-        <Stack.Screen name="log-body" options={{ presentation: 'modal', title: 'Log body' }} />
+        <Stack.Screen name="log-body" options={{ presentation: 'modal', title: 'Quick log' }} />
         <Stack.Screen name="log-past" options={{ presentation: 'modal', title: 'Log a past workout' }} />
-        <Stack.Screen name="log-steps" options={{ presentation: 'modal', title: 'Log steps' }} />
+        <Stack.Screen name="log-steps" options={{ presentation: 'modal', title: 'Quick log' }} />
         <Stack.Screen name="account" options={{ presentation: 'modal', title: 'Your account' }} />
         <Stack.Screen name="add-friend" options={{ presentation: 'modal', title: 'Add a friend' }} />
         <Stack.Screen name="challenge-new" options={{ presentation: 'modal', title: 'New challenge' }} />
@@ -90,7 +92,7 @@ export default function RootLayout() {
         <Stack.Screen name="target/[id]" options={{ title: '' }} />
         <Stack.Screen name="target-new" options={{ presentation: 'modal', title: 'New target' }} />
         <Stack.Screen name="reminders" options={{ presentation: 'modal', title: 'Reminders' }} />
-        <Stack.Screen name="coach-memory" options={{ presentation: 'modal', title: 'What your coach remembers' }} />
+        <Stack.Screen name="coach-memory" options={{ presentation: 'modal', title: 'Coach memory' }} />
         <Stack.Screen name="tutorial" options={{ presentation: 'modal', title: 'How rep. works' }} />
         <Stack.Screen name="privacy" options={{ presentation: 'modal', title: 'Privacy Policy' }} />
         <Stack.Screen name="terms" options={{ presentation: 'modal', title: 'Terms of Use' }} />

@@ -9,11 +9,18 @@ import { syncHealth } from '@/src/health/sync';
 import { TodayTasks } from '@/src/social/TodayTasks';
 import { setRestDay } from '@/src/social/reminders';
 import { UpNextCard } from '@/src/components/UpNext';
-import { lastNDates, relativeDay, setsDone, weekStreak, workoutDurationMin, workoutsThisWeek, latestBody } from '@/src/stats';
+import { canRestToday, lastNDates, relativeDay, setsDone, weekStreak, workoutDurationMin, workoutsThisWeek, latestBody } from '@/src/stats';
 import { healthForDate, todayKey, useStore } from '@/src/store';
 import { colors, fonts, gradients, space } from '@/src/theme';
 import { displayWeight, weightLabel } from '@/src/units';
 import { VoiceLog } from '@/src/components/VoiceLog';
+import { TopBar } from '@/src/components/ProfileAvatar';
+
+const EXPLAIN = {
+  readiness: 'Readiness is how recovered you are today, out of 100 (from Oura). Higher means you can push harder.',
+  restingHr: 'Resting heart rate is your heart rate at rest. Lower than your usual means you’re well recovered.',
+  hrv: 'HRV is the variation between heartbeats. Higher than your usual means your body is recovered and ready.',
+};
 
 export default function Today() {
   const s = useStore();
@@ -29,6 +36,9 @@ export default function Today() {
   const connected = s.appleHealthEnabled || !!s.oura;
   const loggedToday = s.workouts.some((w) => w.finishedAt && todayKey(new Date(w.startedAt)) === todayKey());
   const restToday = s.restDay === todayKey();
+  const restAllowed = canRestToday(weekCount, s.profile.daysPerWeek);
+  const [info, setInfo] = useState<keyof typeof EXPLAIN | null>(null);
+  const toggleInfo = (k: keyof typeof EXPLAIN) => setInfo((cur) => (cur === k ? null : k));
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -58,10 +68,12 @@ export default function Today() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.latte} />}
         showsVerticalScrollIndicator={false}
       >
-        <Row gap={2}>
-          <Heart size={14} />
-          <Eyebrow>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</Eyebrow>
-        </Row>
+        <TopBar>
+          <Row gap={2}>
+            <Heart size={14} />
+            <Eyebrow>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</Eyebrow>
+          </Row>
+        </TopBar>
         <Display style={{ marginTop: space(2) }}>
           {s.profile.name ? (
             <>
@@ -76,7 +88,7 @@ export default function Today() {
         </Display>
 
         {!s.tutorialSeen ? (
-          <Card tone="satin" style={{ marginTop: space(5), gap: space(2) }} onPress={() => router.push('/tutorial')}>
+          <Card style={{ marginTop: space(5), gap: space(2) }} onPress={() => router.push('/tutorial')}>
             <Eyebrow color={colors.latte}>New here?</Eyebrow>
             <Body>See how rep. works — logging, splits, progress, challenges and the coach, in six quick screens.</Body>
             <Row gap={2}>
@@ -87,24 +99,45 @@ export default function Today() {
         ) : null}
 
         {/* Hero: steps ring + readiness */}
-        <Card tone="croc" style={{ marginTop: space(6) }}>
+        <Card tone="bone" style={{ marginTop: space(6) }}>
           <Row gap={5}>
-            <Ring size={128} stroke={11} progress={steps / stepGoal} color={colors.latte} track="rgba(255,255,255,0.1)">
-              <Text style={{ fontFamily: fonts.display, fontSize: 30, color: colors.cream }}>{steps ? steps.toLocaleString() : '—'}</Text>
-              <Text style={{ fontFamily: fonts.body, fontSize: 11, color: colors.textMuted }}>of {stepGoal.toLocaleString()}</Text>
+            <Ring size={128} stroke={11} progress={steps / stepGoal} color={colors.burgundy} track="rgba(43,33,28,0.13)">
+              <Text style={{ fontFamily: fonts.display, fontSize: 30, color: colors.onBone }}>{steps ? steps.toLocaleString() : '—'}</Text>
+              <Text style={{ fontFamily: fonts.body, fontSize: 11, color: colors.onBoneMuted }}>of {stepGoal.toLocaleString()}</Text>
             </Ring>
             <View style={{ flex: 1, gap: space(3) }}>
               <Eyebrow color={colors.sand}>Today</Eyebrow>
               <Row gap={4}>
                 <Stat label="Sleep" value={today.sleepHours != null ? String(today.sleepHours) : '—'} unit="h" />
-                <Stat label="Readiness" value={today.readiness != null ? String(today.readiness) : '—'} />
+                <Stat
+                  label="Readiness"
+                  value={today.readiness != null ? String(today.readiness) : '—'}
+                  onInfo={() => toggleInfo('readiness')}
+                  infoOpen={info === 'readiness'}
+                />
               </Row>
               <Row gap={4}>
-                <Stat label="Resting HR" value={today.restingHr != null ? String(today.restingHr) : '—'} />
-                <Stat label="HRV" value={today.hrvMs != null ? String(today.hrvMs) : '—'} unit="ms" />
+                <Stat
+                  label="Resting HR"
+                  value={today.restingHr != null ? String(today.restingHr) : '—'}
+                  onInfo={() => toggleInfo('restingHr')}
+                  infoOpen={info === 'restingHr'}
+                />
+                <Stat
+                  label="HRV"
+                  value={today.hrvMs != null ? String(today.hrvMs) : '—'}
+                  unit="ms"
+                  onInfo={() => toggleInfo('hrv')}
+                  infoOpen={info === 'hrv'}
+                />
               </Row>
             </View>
           </Row>
+          {info ? (
+            <Text style={{ fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.onBone, marginTop: space(4) }}>
+              {EXPLAIN[info]}
+            </Text>
+          ) : null}
           {!connected ? (
             <Row gap={2} style={{ marginTop: space(5) }}>
               <Button
@@ -127,7 +160,7 @@ export default function Today() {
         </View>
         {!active ? <UpNextCard style={{ marginBottom: space(3) }} /> : null}
         {active ? (
-          <Card tone="tortoise" onPress={() => router.push(`/workout/${active.id}`)}>
+          <Card onPress={() => router.push(`/workout/${active.id}`)}>
             <Eyebrow color={colors.latte}>In progress</Eyebrow>
             <H2 style={{ marginTop: space(1) }}>{active.title}</H2>
             <Body muted>
@@ -164,7 +197,7 @@ export default function Today() {
             {!loggedToday && s.account ? (
               restToday ? (
                 <Row style={{ justifyContent: 'center', marginTop: space(2) }} gap={2}>
-                  <Icon name="moon-outline" size={14} color={colors.olive} />
+                  <Icon name="moon-outline" size={14} color={colors.latte} />
                   <Body muted style={{ fontSize: 13 }}>
                     Rest day — no reminder tonight.
                   </Body>
@@ -172,9 +205,9 @@ export default function Today() {
                     <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.latte }}>Undo</Text>
                   </Pressable>
                 </Row>
-              ) : (
-                <Button title="Rest day today" icon="moon-outline" variant="ghost" small onPress={() => setRestDay(true).catch(() => {})} />
-              )
+              ) : restAllowed ? (
+                <Button title="Mark rest day" icon="moon-outline" variant="ghost" small onPress={() => setRestDay(true).catch(() => {})} />
+              ) : null
             ) : null}
           </Card>
         )}
@@ -183,9 +216,9 @@ export default function Today() {
 
         {/* Coach focus */}
         <SectionHeader title="Coach’s note" action={s.plan ? 'Open' : undefined} onAction={() => router.push('/coach')} />
-        <Card tone="stripe" onPress={() => router.push('/coach')}>
+        <Card onPress={() => router.push('/coach')}>
           <Row gap={2}>
-            <Icon name="sparkles" size={16} color={colors.latte} />
+            <Icon name="sparkles" size={16} color={colors.brass} />
             <Eyebrow color={colors.latte}>Your AI trainer</Eyebrow>
           </Row>
           {s.plan ? (
