@@ -117,7 +117,7 @@ document their retention here and in the policy.
 
 - [ ] Lawyer review of `src/legal.ts` + this file (incl. Washington MHMDA consumer-health-data policy
       requirements and breach-notification duties).
-- [x] Operator (Kelly O’Reilly), privacy contact and governing law (Virginia) set in `src/config.ts`.
+- [x] Operator (Kelly Sabin, her legal name as of Dec 2026), privacy contact and governing law (Virginia) set in `src/config.ts`.
 - [x] Anthropic API retention confirmed and stated in the policy (re-check if the coach model changes).
 - [x] Password-reset links return to the app (`/reset-password`); rep-app addresses are in Supabase's redirect allow-list.
 - [ ] Turn on email confirmation + CAPTCHA (REP-4).
