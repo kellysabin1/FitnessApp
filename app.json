@@ -42,8 +42,8 @@
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "rep. reads your steps, sleep, heart rate, HRV and weight (including data from RingConn) so your coach can personalize your training.",
-          "NSHealthUpdateUsageDescription": "rep. can save your workouts to Apple Health.",
+          "NSHealthShareUsageDescription": "rep. reads your steps, active calories, sleep, resting heart rate, HRV, weight, body fat and height (including data from RingConn) so your coach can personalize your training.",
+          "NSHealthUpdateUsageDescription": false,
           "background": false
         }
       ],

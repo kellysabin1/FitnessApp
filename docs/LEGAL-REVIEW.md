@@ -53,7 +53,7 @@ Severity: **H** = likely violation or high risk · **M** = gap a regulator or la
   policy. Re-check if the coach model changes (some model families require 30-day retention). Note for the
   attorney: the server enables Anthropic's server-side model fallback on refusals — confirm the fallback
   model's retention terms match.
-- **B. Operator:** Kelly O'Reilly (individual). Consider an LLC before a public launch.
+- **B. Operator:** Kelly Sabin (individual; update with the App Store seller name if her name changes). Consider an LLC before a public launch.
 - **C. Privacy contact:** the owner's email, as chosen by the owner. A dedicated address is still worth considering later.
 - **D. Governing law:** Virginia. Virginia's own privacy law (VCDPA) doesn't apply yet (100,000-consumer threshold).
 

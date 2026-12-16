@@ -24,7 +24,6 @@ const READ = [
   'HKQuantityTypeIdentifierBodyFatPercentage',
   'HKQuantityTypeIdentifierHeight',
   'HKCategoryTypeIdentifierSleepAnalysis',
-  'HKWorkoutTypeIdentifier',
 ] as const;
 
 export async function connectAppleHealth(): Promise<boolean> {

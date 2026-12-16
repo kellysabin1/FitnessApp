@@ -3,7 +3,7 @@
 // keep all three in step. Operator name, contact and governing law come from src/config.ts.
 import { GOVERNING_LAW, OPERATOR_NAME, PRIVACY_CONTACT } from './config';
 
-export const LEGAL_UPDATED = 'December 3, 2026';
+export const LEGAL_UPDATED = 'December 16, 2026';
 
 export interface LegalSection {
   title: string;
@@ -39,7 +39,7 @@ export const HEALTH_PRIVACY: LegalSection[] = [
       'Workouts: exercises, sets, weights, reps, durations and dates.',
       'Body measurements: weight, body fat, waist and hips.',
       'Activity: daily steps.',
-      'Wearable data, if you connect Apple Health or Oura: sleep, heart rate, heart-rate variability, readiness and steps.',
+      'Wearable data, if you connect Apple Health or Oura: sleep, resting and lowest heart rate, heart-rate variability, readiness, steps, active calories, weight, body fat and height.',
       'Profile details that relate to health: sex, age (birth year), height, goal weight, fitness goals and level, and any injuries, conditions or limitations you type in.',
       'Targets and progress check-ins, what you tell the AI coach, and the things you save for the coach to remember.',
       'Inferences: estimated one-rep maxes, progress toward targets, and the coach’s suggestions.',
@@ -93,7 +93,7 @@ export const PRIVACY: LegalSection[] = [
       'Training: workouts (exercises, sets, weights, reps, times), splits, targets and check-ins, custom exercises.',
       'Body: weight, body fat, waist and hip measurements you log.',
       'Activity: daily step counts you log or import.',
-      'Wearables (only if you connect them): sleep, heart rate, HRV, readiness and steps from Apple Health or Oura, plus weight, body fat and height from Apple Health. Sleep, heart rate, HRV and readiness stay on your phone, apart from a 7-day summary sent with AI coach requests you make. Daily steps, and the weight, body fat and height that come in from Apple Health, are backed up like the ones you type in.',
+      'Wearables (only if you connect them): sleep, heart rate (resting from Apple Health, lowest from Oura), HRV, readiness, steps and active calories from Apple Health or Oura, plus weight, body fat and height from Apple Health. rep. only reads from Apple Health; it never writes to it. Sleep, heart rate, HRV and readiness stay on your phone, apart from a 7-day summary sent with AI coach requests you make. Daily steps, and the weight, body fat and height that come in from Apple Health, are backed up like the ones you type in.',
       'Settings: reminder time and time zone (also used so challenge streaks follow your own day), notification preferences, and a record of what you agreed to and when.',
       'Voice input: if you tap a mic to dictate, your phone or browser’s own speech service (Apple’s, on iPhone) turns your voice into text. rep. never receives or stores audio — only the text. When you log a set by voice, rep. reads the sentence on your phone; only if it can’t, and you’ve allowed the AI coach, that one sentence (with the list of exercise names, nothing else) is sent to Anthropic to interpret.',
       'Devices: if you turn on notifications, a notification address for your phone (no contacts, location or advertising IDs).',
